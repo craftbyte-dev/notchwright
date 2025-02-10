@@ -1,0 +1,10 @@
+//! notchwright plans tree work: how tall a tree is and what it weighs, where to put the
+//! notch and how thick to leave the hinge, and what a rigging system sees when a piece
+//! is cut and lowered.
+//!
+//! Lengths are in metres, masses in kilograms, forces in kilonewtons and angles in
+//! degrees throughout; [`units`] reads quantities written in other units.
+
+pub mod units;
+
+pub use units::{Kind, UnitError};

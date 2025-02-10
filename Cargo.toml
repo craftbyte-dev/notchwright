@@ -1,0 +1,10 @@
+[package]
+name = "notchwright"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.84"
+description = "Felling and rigging plans for tree work: heights, weights, notches, hinges, rope loads and lowering"
+license = "MIT"
+publish = false
+
+[dependencies]

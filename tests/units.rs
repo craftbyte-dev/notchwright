@@ -1,0 +1,84 @@
+use notchwright::units::{self, Kind};
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-9 * b.abs().max(1.0)
+}
+
+#[test]
+fn lengths() {
+    for (text, want) in [
+        ("18", 18.0),
+        ("18 m", 18.0),
+        ("450mm", 0.45),
+        ("45 cm", 0.45),
+        ("60ft", 18.288),
+        ("14 in", 0.3556),
+        ("12ft 6in", 3.81),
+        ("12' 6\"", 3.81),
+        ("12 FT 6 IN", 3.81),
+        ("-2ft 6in", -0.762),
+        ("1.5e1 m", 15.0),
+    ] {
+        let got = units::parse(text, Kind::Length).unwrap_or_else(|e| panic!("{text}: {e}"));
+        assert!(close(got, want), "{text}: {got}, want {want}");
+    }
+}
+
+#[test]
+fn masses_forces_and_angles() {
+    let cases = [
+        ("850 kg", Kind::Mass, 850.0),
+        ("1.2 t", Kind::Mass, 1200.0),
+        ("100 lb", Kind::Mass, 45.359237),
+        ("32 kN", Kind::Force, 32.0),
+        ("500 N", Kind::Force, 0.5),
+        (
+            "7200 lbf",
+            Kind::Force,
+            7200.0 * 0.45359237 * 9.80665 / 1000.0,
+        ),
+        ("1 tf", Kind::Force, 9.80665),
+        ("35 deg", Kind::Angle, 35.0),
+        ("100%", Kind::Angle, 45.0),
+        ("0%", Kind::Angle, 0.0),
+    ];
+    for (text, kind, want) in cases {
+        let got = units::parse(text, kind).unwrap_or_else(|e| panic!("{text}: {e}"));
+        assert!(close(got, want), "{text}: {got}, want {want}");
+    }
+    let rad = units::parse("1 rad", Kind::Angle).unwrap();
+    assert!(close(rad, 57.29577951308232));
+}
+
+#[test]
+fn refusals_say_what_was_wanted() {
+    for (text, kind) in [
+        ("", Kind::Length),
+        ("tall", Kind::Length),
+        ("12 kg", Kind::Length),
+        ("12ft 6", Kind::Length),
+        ("12ft -6in", Kind::Length),
+        ("ft in", Kind::Length),
+        ("inft", Kind::Length),
+        ("1e400", Kind::Mass),
+        ("3 kN", Kind::Mass),
+        ("40 lb", Kind::Force),
+        ("50%", Kind::Force),
+        ("--3", Kind::Angle),
+    ] {
+        let err = units::parse(text, kind).expect_err(text);
+        assert_eq!(err.kind, kind);
+        assert!(err.to_string().contains("is not a"), "{err}");
+    }
+}
+
+#[test]
+fn writing_quantities() {
+    assert_eq!(units::metres(18.284), "18.28 m");
+    assert_eq!(units::metres(-0.001), "0.00 m");
+    assert_eq!(units::millimetres(0.0456), "46 mm");
+    assert_eq!(units::kilograms(849.6), "850 kg");
+    assert_eq!(units::kilonewtons(-0.04), "0.0 kN");
+    assert_eq!(units::degrees(70.04), "70.0 deg");
+    assert!(close(units::weight(1000.0), 9.80665));
+}
