@@ -7,5 +7,6 @@
 
 pub mod species;
 pub mod units;
+pub mod volume;
 
 pub use units::{Kind, UnitError};
