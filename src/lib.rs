@@ -7,6 +7,7 @@
 
 pub mod height;
 pub mod species;
+pub mod stem;
 pub mod units;
 pub mod volume;
 
