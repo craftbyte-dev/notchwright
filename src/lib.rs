@@ -6,6 +6,7 @@
 //! degrees throughout; [`units`] reads quantities written in other units.
 
 pub mod height;
+pub mod pieces;
 pub mod species;
 pub mod stem;
 pub mod units;
