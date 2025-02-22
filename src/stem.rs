@@ -6,6 +6,8 @@
 //! nothing at the top in one of the shapes foresters use: a cone, a paraboloid (fuller,
 //! like the long stem of a conifer) or a neiloid (hollow sided, like the swelling butt).
 
+use crate::error::{Error, Result};
+
 /// Breast height, m: where a stem's diameter is measured.
 pub const BREAST_HEIGHT: f64 = 1.3;
 
@@ -49,29 +51,17 @@ enum Shape {
     Measured(Vec<(f64, f64)>),
 }
 
-/// A profile that cannot be drawn.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ProfileError(pub String);
-
-impl std::fmt::Display for ProfileError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for ProfileError {}
-
 impl Profile {
     /// A stem of a diameter at breast height tapering to a top of the given height.
-    pub fn taper(dbh: f64, height: f64, form: Form) -> Result<Profile, ProfileError> {
+    pub fn taper(dbh: f64, height: f64, form: Form) -> Result<Profile> {
         let p = form.exponent();
         if dbh.is_nan() || dbh <= 0.0 || height.is_nan() || height <= BREAST_HEIGHT {
-            return Err(ProfileError(format!(
+            return Err(Error::Stem(format!(
                 "a stem {dbh} m through at breast height and {height} m tall"
             )));
         }
         if p.is_nan() || p <= 0.0 || p > 3.0 {
-            return Err(ProfileError(format!("a taper exponent of {p}")));
+            return Err(Error::Stem(format!("a taper exponent of {p}")));
         }
         Ok(Profile {
             height,
@@ -82,20 +72,20 @@ impl Profile {
     /// A stem measured at heights, each a pair of height and diameter. The stem runs
     /// straight between them, at the lowest diameter below the lowest, and tapers from
     /// the highest to nothing at the top.
-    pub fn measured(points: &[(f64, f64)], height: f64) -> Result<Profile, ProfileError> {
+    pub fn measured(points: &[(f64, f64)], height: f64) -> Result<Profile> {
         let mut pts: Vec<(f64, f64)> = points.to_vec();
         pts.sort_by(|a, b| a.0.total_cmp(&b.0));
         if pts.is_empty() {
-            return Err(ProfileError("no diameters measured".into()));
+            return Err(Error::Stem("no diameters measured".into()));
         }
         for w in pts.windows(2) {
             if w[0].0 == w[1].0 {
-                return Err(ProfileError(format!("two diameters at {} m", w[0].0)));
+                return Err(Error::Stem(format!("two diameters at {} m", w[0].0)));
             }
         }
         for &(z, d) in &pts {
             if !(z >= 0.0 && z < height && d > 0.0 && d.is_finite()) {
-                return Err(ProfileError(format!(
+                return Err(Error::Stem(format!(
                     "a diameter of {d} m at {z} m on a stem {height} m tall"
                 )));
             }

@@ -1,6 +1,7 @@
 //! The pieces a stem is cut into, from the top down as a tree is taken apart, each with
 //! its length, volume, mass and centre of gravity.
 
+use crate::error::{Error, Result};
 use crate::species::{Moisture, Species};
 use crate::stem::Profile;
 
@@ -32,18 +33,6 @@ impl Piece {
     }
 }
 
-/// Cutting a stem goes wrong in these ways.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CutError(pub String);
-
-impl std::fmt::Display for CutError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for CutError {}
-
 /// Weighs one piece between two heights.
 pub fn piece(
     profile: &Profile,
@@ -72,20 +61,20 @@ pub fn cut(
     species: &Species,
     moisture: Moisture,
     heights: &[f64],
-) -> Result<Vec<Piece>, CutError> {
+) -> Result<Vec<Piece>> {
     let mut hs: Vec<f64> = heights.to_vec();
     hs.sort_by(|a, b| b.total_cmp(a));
     if hs.is_empty() {
-        return Err(CutError("no cuts to make".into()));
+        return Err(Error::Cut("no cuts to make".into()));
     }
     if let Some(&bad) = hs.iter().find(|&&h| !(0.0..profile.height).contains(&h)) {
-        return Err(CutError(format!(
+        return Err(Error::Cut(format!(
             "a cut at {bad} m is not on a stem {} m tall",
             profile.height
         )));
     }
     if let Some(w) = hs.windows(2).find(|w| w[0] == w[1]) {
-        return Err(CutError(format!("two cuts at {} m", w[0])));
+        return Err(Error::Cut(format!("two cuts at {} m", w[0])));
     }
     let mut out = Vec::with_capacity(hs.len());
     let mut above = profile.height;
@@ -104,9 +93,9 @@ pub fn even(
     moisture: Moisture,
     length: f64,
     down_to: f64,
-) -> Result<Vec<Piece>, CutError> {
+) -> Result<Vec<Piece>> {
     if length.is_nan() || length <= 0.0 {
-        return Err(CutError(format!("pieces {length} m long")));
+        return Err(Error::Cut(format!("pieces {length} m long")));
     }
     let mut heights = Vec::new();
     let mut h = profile.height - length;

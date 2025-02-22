@@ -5,6 +5,7 @@
 //! Lengths are in metres, masses in kilograms, forces in kilonewtons and angles in
 //! degrees throughout; [`units`] reads quantities written in other units.
 
+pub mod error;
 pub mod height;
 pub mod pieces;
 pub mod species;
@@ -12,4 +13,5 @@ pub mod stem;
 pub mod units;
 pub mod volume;
 
-pub use units::{Kind, UnitError};
+pub use error::{Error, Result};
+pub use units::Kind;

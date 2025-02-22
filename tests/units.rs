@@ -1,4 +1,5 @@
 use notchwright::units::{self, Kind};
+use notchwright::Error;
 
 fn close(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-9 * b.abs().max(1.0)
@@ -67,7 +68,10 @@ fn refusals_say_what_was_wanted() {
         ("--3", Kind::Angle),
     ] {
         let err = units::parse(text, kind).expect_err(text);
-        assert_eq!(err.kind, kind);
+        match &err {
+            Error::Unit { text: t, kind: k } => assert_eq!((t.as_str(), *k), (text, kind)),
+            other => panic!("{other:?}"),
+        }
         assert!(err.to_string().contains("is not a"), "{err}");
     }
 }
@@ -81,4 +85,13 @@ fn writing_quantities() {
     assert_eq!(units::kilonewtons(-0.04), "0.0 kN");
     assert_eq!(units::degrees(70.04), "70.0 deg");
     assert!(close(units::weight(1000.0), 9.80665));
+}
+
+#[test]
+fn errors_name_the_kind() {
+    let err = units::parse("tall", Kind::Length).unwrap_err();
+    assert_eq!(err.to_string(), "\"tall\" is not a length");
+    assert_eq!(Kind::Force.to_string(), "force");
+    assert_eq!(Kind::Mass.to_string(), "mass");
+    assert_eq!(Kind::Angle.to_string(), "angle");
 }

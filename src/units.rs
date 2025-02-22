@@ -2,6 +2,7 @@
 //! "1.2 t", "32 kN", "7200 lbf", "35 deg" or "70%" for a slope. Each kind has a base unit
 //! the rest of the crate works in, and a bare number is taken in it.
 
+use crate::error::{Error, Result};
 use std::fmt;
 
 /// Standard gravity, m/s2: what turns a mass in kg into a weight in N.
@@ -53,24 +54,15 @@ impl Kind {
     }
 }
 
-/// A quantity that could not be read.
-#[derive(Debug, Clone, PartialEq)]
-pub struct UnitError {
-    pub text: String,
-    pub kind: Kind,
-}
-
-impl fmt::Display for UnitError {
+impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} is not a {}", self.text, self.kind.name())
+        f.write_str(self.name())
     }
 }
 
-impl std::error::Error for UnitError {}
-
 /// Reads a quantity of the given kind into its base unit.
-pub fn parse(text: &str, kind: Kind) -> Result<f64, UnitError> {
-    let fail = || UnitError {
+pub fn parse(text: &str, kind: Kind) -> Result<f64> {
+    let fail = || Error::Unit {
         text: text.to_string(),
         kind,
     };

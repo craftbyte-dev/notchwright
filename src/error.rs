@@ -1,0 +1,24 @@
+//! The one error type every part of the crate returns, so a job that goes wrong anywhere
+//! comes back to the command line the same way.
+
+use crate::units::Kind;
+
+/// Something that could not be worked out, and why.
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
+pub enum Error {
+    /// a quantity that could not be read
+    #[error("{text:?} is not a {kind}")]
+    Unit { text: String, kind: Kind },
+    /// a clinometer sighting that gives no height
+    #[error("sighting: {0}")]
+    Sighting(String),
+    /// a stem that cannot be drawn
+    #[error("stem: {0}")]
+    Stem(String),
+    /// cuts that cannot be made
+    #[error("cutting: {0}")]
+    Cut(String),
+}
+
+/// The crate's result.
+pub type Result<T> = std::result::Result<T, Error>;

@@ -71,3 +71,28 @@ fn stems_that_cannot_be() {
     let err = Profile::measured(&[(2.0, -0.3)], 10.0).unwrap_err();
     assert!(err.to_string().contains("-0.3"), "{err}");
 }
+
+#[test]
+fn errors_say_which_part_failed() {
+    use notchwright::Error;
+    let err = Profile::taper(0.0, 20.0, Form::Cone).unwrap_err();
+    assert!(matches!(err, Error::Stem(_)));
+    assert!(err.to_string().starts_with("stem: "), "{err}");
+    let cut = notchwright::pieces::cut(
+        &Profile::taper(0.5, 20.0, Form::Cone).unwrap(),
+        notchwright::species::lookup("ash").unwrap(),
+        notchwright::species::Moisture::Green,
+        &[],
+    )
+    .unwrap_err();
+    assert!(matches!(cut, Error::Cut(_)) && cut.to_string().starts_with("cutting: "));
+    let sight = notchwright::height::Sighting {
+        distance: 0.0,
+        slope: 0.0,
+        top: 10.0,
+        base: 0.0,
+    }
+    .height()
+    .unwrap_err();
+    assert!(matches!(sight, Error::Sighting(_)) && sight.to_string().starts_with("sighting: "));
+}
