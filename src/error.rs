@@ -18,6 +18,9 @@ pub enum Error {
     /// cuts that cannot be made
     #[error("cutting: {0}")]
     Cut(String),
+    /// a felling notch that cannot be cut
+    #[error("notch: {0}")]
+    Notch(String),
 }
 
 /// The crate's result.
