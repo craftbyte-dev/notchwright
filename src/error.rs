@@ -21,6 +21,9 @@ pub enum Error {
     /// a felling notch that cannot be cut
     #[error("notch: {0}")]
     Notch(String),
+    /// a tree whose balance cannot be worked out
+    #[error("tree: {0}")]
+    Tree(String),
 }
 
 /// The crate's result.

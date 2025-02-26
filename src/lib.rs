@@ -11,6 +11,7 @@ pub mod notch;
 pub mod pieces;
 pub mod species;
 pub mod stem;
+pub mod tree;
 pub mod units;
 pub mod volume;
 
