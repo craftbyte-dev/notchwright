@@ -24,6 +24,9 @@ pub enum Error {
     /// a tree whose balance cannot be worked out
     #[error("tree: {0}")]
     Tree(String),
+    /// wedges or a pull line that cannot tip the tree
+    #[error("tipping: {0}")]
+    Wedge(String),
 }
 
 /// The crate's result.

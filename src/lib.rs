@@ -14,6 +14,7 @@ pub mod stem;
 pub mod tree;
 pub mod units;
 pub mod volume;
+pub mod wedge;
 
 pub use error::{Error, Result};
 pub use units::Kind;
