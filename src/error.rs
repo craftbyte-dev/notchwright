@@ -27,6 +27,9 @@ pub enum Error {
     /// wedges or a pull line that cannot tip the tree
     #[error("tipping: {0}")]
     Wedge(String),
+    /// a felling zone that cannot be drawn
+    #[error("zone: {0}")]
+    Zone(String),
 }
 
 /// The crate's result.
