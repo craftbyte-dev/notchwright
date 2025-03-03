@@ -9,6 +9,7 @@ pub mod error;
 pub mod height;
 pub mod notch;
 pub mod pieces;
+pub mod rope;
 pub mod species;
 pub mod stem;
 pub mod tree;

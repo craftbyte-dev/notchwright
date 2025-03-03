@@ -30,6 +30,9 @@ pub enum Error {
     /// a felling zone that cannot be drawn
     #[error("zone: {0}")]
     Zone(String),
+    /// a rope unknown or loaded past what it can take
+    #[error("rope: {0}")]
+    Rope(String),
 }
 
 /// The crate's result.
