@@ -33,6 +33,9 @@ pub enum Error {
     /// a rope unknown or loaded past what it can take
     #[error("rope: {0}")]
     Rope(String),
+    /// a knot unknown or a bend too tight
+    #[error("knot: {0}")]
+    Knot(String),
 }
 
 /// The crate's result.

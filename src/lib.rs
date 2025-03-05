@@ -7,6 +7,7 @@
 
 pub mod error;
 pub mod height;
+pub mod knots;
 pub mod notch;
 pub mod pieces;
 pub mod rope;
