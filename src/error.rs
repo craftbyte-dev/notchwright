@@ -36,6 +36,9 @@ pub enum Error {
     /// a knot unknown or a bend too tight
     #[error("knot: {0}")]
     Knot(String),
+    /// friction that cannot be worked out
+    #[error("friction: {0}")]
+    Friction(String),
 }
 
 /// The crate's result.
