@@ -12,6 +12,7 @@ pub mod knots;
 pub mod notch;
 pub mod pieces;
 pub mod rope;
+pub mod shock;
 pub mod species;
 pub mod stem;
 pub mod tree;

@@ -39,6 +39,9 @@ pub enum Error {
     /// friction that cannot be worked out
     #[error("friction: {0}")]
     Friction(String),
+    /// a catch that cannot be worked out
+    #[error("shock: {0}")]
+    Shock(String),
 }
 
 /// The crate's result.
