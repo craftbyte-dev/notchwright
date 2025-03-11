@@ -42,6 +42,9 @@ pub enum Error {
     /// a catch that cannot be worked out
     #[error("shock: {0}")]
     Shock(String),
+    /// legs on a rigging point that cannot be added
+    #[error("rigging point: {0}")]
+    Anchor(String),
 }
 
 /// The crate's result.
