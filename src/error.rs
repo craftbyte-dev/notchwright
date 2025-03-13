@@ -45,6 +45,9 @@ pub enum Error {
     /// legs on a rigging point that cannot be added
     #[error("rigging point: {0}")]
     Anchor(String),
+    /// a lowering rig that cannot be checked
+    #[error("rig: {0}")]
+    Rig(String),
 }
 
 /// The crate's result.

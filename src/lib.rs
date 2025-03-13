@@ -12,6 +12,7 @@ pub mod height;
 pub mod knots;
 pub mod notch;
 pub mod pieces;
+pub mod rig;
 pub mod rope;
 pub mod shock;
 pub mod species;
