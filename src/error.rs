@@ -48,6 +48,9 @@ pub enum Error {
     /// a lowering rig that cannot be checked
     #[error("rig: {0}")]
     Rig(String),
+    /// a pulley system that cannot be read
+    #[error("pulleys: {0}")]
+    Pulleys(String),
 }
 
 /// The crate's result.
