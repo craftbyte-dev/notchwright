@@ -16,6 +16,7 @@ pub mod pulleys;
 pub mod rig;
 pub mod rope;
 pub mod shock;
+pub mod slings;
 pub mod species;
 pub mod stem;
 pub mod tree;

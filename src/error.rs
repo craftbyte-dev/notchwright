@@ -51,6 +51,9 @@ pub enum Error {
     /// a pulley system that cannot be read
     #[error("pulleys: {0}")]
     Pulleys(String),
+    /// a sling unknown or hitched beyond its use
+    #[error("sling: {0}")]
+    Sling(String),
 }
 
 /// The crate's result.
