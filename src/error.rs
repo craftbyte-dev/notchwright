@@ -54,6 +54,9 @@ pub enum Error {
     /// a sling unknown or hitched beyond its use
     #[error("sling: {0}")]
     Sling(String),
+    /// a crane chart or pick that cannot be read
+    #[error("crane: {0}")]
+    Crane(String),
 }
 
 /// The crate's result.

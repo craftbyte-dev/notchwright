@@ -6,6 +6,7 @@
 //! degrees throughout; [`units`] reads quantities written in other units.
 
 pub mod anchor;
+pub mod crane;
 pub mod error;
 pub mod friction;
 pub mod height;
