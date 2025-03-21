@@ -57,6 +57,9 @@ pub enum Error {
     /// a crane chart or pick that cannot be read
     #[error("crane: {0}")]
     Crane(String),
+    /// a job file that cannot be read
+    #[error("{0}")]
+    Job(String),
 }
 
 /// The crate's result.

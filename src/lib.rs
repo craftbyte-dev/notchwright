@@ -10,6 +10,7 @@ pub mod crane;
 pub mod error;
 pub mod friction;
 pub mod height;
+pub mod job;
 pub mod knots;
 pub mod notch;
 pub mod pieces;
