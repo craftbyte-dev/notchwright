@@ -20,10 +20,16 @@
 //! Every field that is not known is refused, so a misspelt one is not quietly ignored.
 
 use crate::error::{Error, Result};
+use crate::friction::{self, Device, Redirect};
 use crate::height::Sighting;
+use crate::knots::{self, Rigged};
 use crate::notch::{self, Plan, Rules};
+use crate::pieces::{self, Piece};
+use crate::rig::Setup;
+use crate::rope;
 use crate::species::{self, Moisture};
 use crate::stem::{Form, Profile};
+use crate::takedown::Takedown;
 use crate::tree::{self, Tree};
 use crate::units::{self, Kind};
 use crate::zone::{Target, Zone};
@@ -36,6 +42,7 @@ pub struct File {
     pub name: Option<String>,
     pub tree: TreeIn,
     pub fell: Option<FellIn>,
+    pub rig: Option<RigIn>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,6 +100,34 @@ pub struct TargetIn {
     pub width: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RigIn {
+    pub rope: String,
+    pub knots: Option<Vec<String>>,
+    pub pin_ratio: Option<f64>,
+    /// "block" or "crotch"
+    pub redirect: Option<String>,
+    pub block_efficiency: Option<f64>,
+    pub crotch_angle: Option<String>,
+    pub wraps: Option<f64>,
+    pub point: String,
+    pub device: Option<String>,
+    pub slack: Option<String>,
+    pub factor: Option<f64>,
+    pub hand: Option<String>,
+    pub cuts: Option<Vec<String>>,
+    pub piece_length: Option<String>,
+    pub down_to: Option<String>,
+}
+
+/// The rigging as read and checked: the rig and the pieces it is to lower.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rig {
+    pub takedown: Takedown,
+    pub pieces: Vec<Piece>,
+}
+
 /// The felling as read and checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fell {
@@ -110,6 +145,7 @@ pub struct Job {
     pub name: String,
     pub tree: Tree,
     pub fell: Option<Fell>,
+    pub rig: Option<Rig>,
 }
 
 fn field(name: &str, e: Error) -> Error {
@@ -301,16 +337,94 @@ impl FellIn {
     }
 }
 
+impl RigIn {
+    fn read(&self, tree: &Tree) -> Result<Rig> {
+        let rope = rope::lookup(&self.rope).map_err(|e| field("rig.rope", e))?;
+        let names = self
+            .knots
+            .clone()
+            .unwrap_or_else(|| vec!["running bowline".into()]);
+        let ends = names
+            .iter()
+            .map(|k| knots::lookup(k).map_err(|e| field("rig.knots", e)))
+            .collect::<Result<Vec<_>>>()?;
+        let redirect = match self.redirect.as_deref().map(|r| r.trim().to_lowercase()) {
+            None => Redirect::Block {
+                efficiency: self.block_efficiency.unwrap_or(0.9),
+            },
+            Some(r) if r == "block" => Redirect::Block {
+                efficiency: self.block_efficiency.unwrap_or(0.9),
+            },
+            Some(r) if r == "crotch" => Redirect::Crotch {
+                friction: friction::BARK,
+                angle: optional("rig.crotch_angle", &self.crotch_angle, Kind::Angle, 180.0)?,
+            },
+            Some(r) => {
+                return Err(Error::Job(format!(
+                    "rig.redirect: {r:?} is not block or crotch"
+                )))
+            }
+        };
+        let setup = Setup {
+            rigged: Rigged {
+                rope,
+                ends,
+                pin_ratio: self.pin_ratio,
+            },
+            length: 1.0,
+            redirect,
+            device: Device {
+                wraps: self.wraps.unwrap_or(3.0),
+                friction: friction::ALUMINIUM,
+            },
+            load_angle: 0.0,
+            fall_angle: 0.0,
+            factor: self.factor.unwrap_or(rope::DYNAMIC),
+            hand: optional("rig.hand", &self.hand, Kind::Force, 0.3)?,
+        };
+        let point = quantity("rig.point", &self.point, Kind::Length)?;
+        let device = optional("rig.device", &self.device, Kind::Length, 1.0)?;
+        let slack = optional("rig.slack", &self.slack, Kind::Length, 0.3)?;
+        let takedown = Takedown::new(setup, point, device, slack).map_err(|e| field("rig", e))?;
+        let pieces = match (&self.cuts, &self.piece_length) {
+            (Some(cs), None) => {
+                let hs = cs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| quantity(&format!("rig.cuts[{i}]"), c, Kind::Length))
+                    .collect::<Result<Vec<_>>>()?;
+                pieces::cut(&tree.stem, tree.species, tree.moisture, &hs)
+                    .map_err(|e| field("rig.cuts", e))?
+            }
+            (None, Some(l)) => {
+                let length = quantity("rig.piece_length", l, Kind::Length)?;
+                let down_to = optional("rig.down_to", &self.down_to, Kind::Length, device + 2.0)?;
+                pieces::even(&tree.stem, tree.species, tree.moisture, length, down_to)
+                    .map_err(|e| field("rig", e))?
+            }
+            (Some(_), Some(_)) => {
+                return Err(Error::Job(
+                    "rig: give cuts or a piece_length, not both".into(),
+                ))
+            }
+            (None, None) => return Err(Error::Job("rig: give the cuts or a piece_length".into())),
+        };
+        Ok(Rig { takedown, pieces })
+    }
+}
+
 /// Reads a job from its text, naming the file in any error.
 pub fn parse(text: &str, file: &str) -> Result<Job> {
     let f: File =
         toml::from_str(text).map_err(|e| Error::Job(format!("{file}: {}", e.message())))?;
     let tree = f.tree.read()?;
     let fell = f.fell.as_ref().map(|fl| fl.read(&tree)).transpose()?;
+    let rig = f.rig.as_ref().map(|r| r.read(&tree)).transpose()?;
     Ok(Job {
         name: f.name.unwrap_or_else(|| file.to_string()),
         tree,
         fell,
+        rig,
     })
 }
 

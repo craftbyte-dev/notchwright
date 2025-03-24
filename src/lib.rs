@@ -21,6 +21,7 @@ pub mod shock;
 pub mod slings;
 pub mod species;
 pub mod stem;
+pub mod takedown;
 pub mod tree;
 pub mod units;
 pub mod volume;

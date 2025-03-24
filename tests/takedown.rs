@@ -1,0 +1,155 @@
+use notchwright::job;
+use notchwright::takedown;
+
+const ASH: &str = r#"
+name = "Ash over the drive"
+
+[tree]
+species = "ash"
+dbh = "550 mm"
+height = "18 m"
+
+[rig]
+rope = "db16"
+knots = ["running bowline", "eye splice"]
+point = "12 m"
+device = "1 m"
+slack = "0.2 m"
+cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]
+"#;
+
+#[test]
+fn reading_the_rig() {
+    let j = job::parse(ASH, "ash.toml").unwrap();
+    let r = j.rig.unwrap();
+    assert_eq!(r.pieces.len(), 4);
+    assert_eq!((r.pieces[0].from, r.pieces[0].to), (15.5, 18.0));
+    assert_eq!(
+        (r.takedown.point, r.takedown.device, r.takedown.slack),
+        (12.0, 1.0, 0.2)
+    );
+    assert_eq!(r.takedown.setup.rigged.ends.len(), 2);
+    assert_eq!(r.takedown.setup.factor, 10.0);
+}
+
+#[test]
+fn checking_each_piece() {
+    let j = job::parse(ASH, "ash.toml").unwrap();
+    let r = j.rig.clone().unwrap();
+    let steps = r.takedown.steps(&r.pieces).unwrap();
+    // the top piece is tied 4 m above the block and falls twice that and the slack
+    let top = &steps[0];
+    assert!((top.drop - (2.0 * (top.tie - 12.0) + 0.2)).abs() < 1e-12);
+    assert!((top.rope - (11.0 + (top.tie - 12.0))).abs() < 1e-12);
+    // a piece below the block falls only the slack
+    let low = &steps[3];
+    assert!(low.tie < 12.0);
+    assert_eq!(low.drop, 0.2);
+    // the higher a piece is tied above the block the harder it is caught: the 9 kg top,
+    // falling over eight metres, at some seventy times its weight; the pieces hung below
+    // the block at under five
+    let factors: Vec<f64> = steps.iter().map(|s| s.check.catch.factor).collect();
+    assert!(factors.windows(2).all(|w| w[0] > w[1]), "{factors:?}");
+    assert!(factors[0] > 50.0 && factors[3] < 5.0, "{factors:?}");
+    // even so, the lower pieces are too heavy for this rope at ten to one through a
+    // running bowline, and every step says which knot limits it
+    let fails = takedown::failures(&steps);
+    assert_eq!(fails.len(), 4);
+    assert!(fails
+        .iter()
+        .all(|s| s.check.problems[0].contains("running bowline")));
+    // a short piece hung below the block is within it
+    let short = notchwright::pieces::piece(&j.tree.stem, j.tree.species, j.tree.moisture, 8.0, 8.3);
+    let ok = r.takedown.step(&short).unwrap();
+    assert!(
+        ok.check.ok(),
+        "{} kg peaks at {}",
+        short.mass,
+        ok.check.catch.peak
+    );
+    let worst = takedown::worst_point(&steps);
+    assert!(steps.iter().all(|s| s.check.point.force <= worst));
+    assert!(worst > 0.0);
+}
+
+#[test]
+fn even_pieces_down_to_a_height() {
+    let even = ASH.replace(
+        r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#,
+        "piece_length = \"2 m\"\ndown_to = \"6 m\"",
+    );
+    let r = job::parse(&even, "ash.toml").unwrap().rig.unwrap();
+    assert_eq!(r.pieces.len(), 6);
+    assert_eq!(r.pieces.last().unwrap().from, 6.0);
+    // the default stops two metres above the device
+    let default = ASH.replace(
+        r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#,
+        "piece_length = \"2.5 m\"",
+    );
+    let r = job::parse(&default, "ash.toml").unwrap().rig.unwrap();
+    assert_eq!(r.pieces.last().unwrap().from, 3.0);
+}
+
+#[test]
+fn a_crotch_instead_of_a_block() {
+    let crotch = ASH.replace(
+        r#"point = "12 m""#,
+        "point = \"12 m\"\nredirect = \"crotch\"\ncrotch_angle = \"150 deg\"",
+    );
+    let r = job::parse(&crotch, "ash.toml").unwrap().rig.unwrap();
+    let block = job::parse(ASH, "ash.toml").unwrap().rig.unwrap();
+    let s = r.takedown.steps(&r.pieces).unwrap();
+    let b = block.takedown.steps(&block.pieces).unwrap();
+    // the crotch holds more back, so the fall leg and the rigging point carry less
+    assert!(s[0].check.tensions.fall < b[0].check.tensions.fall);
+    assert!(s[0].check.point.force < b[0].check.point.force);
+}
+
+#[test]
+fn rig_mistakes_name_the_field() {
+    let cases = [
+        (
+            ASH.replace(r#"rope = "db16""#, r#"rope = "string""#),
+            "rig.rope: rope: no rope",
+        ),
+        (
+            ASH.replace(r#""eye splice""#, r#""granny""#),
+            "rig.knots: knot:",
+        ),
+        (
+            ASH.replace(
+                r#"point = "12 m""#,
+                "point = \"12 m\"\nredirect = \"pulley\"",
+            ),
+            "rig.redirect",
+        ),
+        (
+            ASH.replace(r#"point = "12 m""#, r#"point = "0.5 m""#),
+            "rig: rig: a rigging point",
+        ),
+        (ASH.replace(r#""13 m""#, r#""30 m""#), "rig.cuts: cutting:"),
+        (
+            ASH.replace(r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#, ""),
+            "give the cuts or a piece_length",
+        ),
+        (
+            ASH.replace(r#"cuts = ["#, "piece_length = \"2 m\"\ncuts = ["),
+            "not both",
+        ),
+        (ASH.replace(r#""8 m""#, r#""low""#), "rig.cuts[3]:"),
+    ];
+    for (text, want) in cases {
+        let err = job::parse(&text, "ash.toml").unwrap_err().to_string();
+        assert!(err.contains(want), "{want:?} not in {err:?}");
+    }
+}
+
+#[test]
+fn a_piece_below_the_device_cannot_be_lowered() {
+    let j = job::parse(ASH, "ash.toml").unwrap();
+    let r = j.rig.unwrap();
+    let mut low = r.pieces[3].clone();
+    low.from = 0.2;
+    low.to = 0.8;
+    assert!(r.takedown.step(&low).is_err());
+}
