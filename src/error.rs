@@ -60,6 +60,9 @@ pub enum Error {
     /// a job file that cannot be read
     #[error("{0}")]
     Job(String),
+    /// output that could not be written
+    #[error("writing: {0}")]
+    Io(String),
 }
 
 /// The crate's result.

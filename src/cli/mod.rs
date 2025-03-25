@@ -1,0 +1,184 @@
+//! The notchwright command line. Each command writes to the output it is given and
+//! returns an exit code, so tests drive it as a user would.
+
+use crate::error::{Error, Result};
+use crate::height::Sighting;
+use crate::species;
+use crate::units::{self, Kind};
+use clap::{Parser, Subcommand};
+use std::io::Write;
+
+/// The exit codes every command uses.
+pub const OK: i32 = 0;
+/// an input could not be read or a result found
+pub const FAILED: i32 = 1;
+/// the command line could not be run
+pub const USAGE: i32 = 2;
+/// the command ran and found something to look at before work starts
+pub const FINDINGS: i32 = 3;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "notchwright",
+    version,
+    about = "Felling and rigging plans for tree work"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// How tall a tree is, from a clinometer sighting
+    Height {
+        /// distance to the stem along the ground, such as 25m
+        #[arg(long)]
+        distance: String,
+        /// angle to the top, such as 38deg or 78%; negative when standing above the tree
+        #[arg(long, allow_hyphen_values = true)]
+        top: String,
+        /// angle to the base, negative below the eye
+        #[arg(long, allow_hyphen_values = true)]
+        base: String,
+        /// slope of the ground up towards the tree
+        #[arg(long, allow_hyphen_values = true)]
+        slope: Option<String>,
+        /// the stem's lean, for its length rather than its height
+        #[arg(long)]
+        lean: Option<String>,
+        /// the tree leans away from you rather than towards you
+        #[arg(long)]
+        away: bool,
+    },
+    /// The species known, with their weights and strengths
+    Species {
+        /// show one species, looked up by any of its names
+        name: Option<String>,
+    },
+}
+
+/// Runs a command line, the program's name first, and returns its exit code.
+pub fn run(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    let cli = match Cli::try_parse_from(args) {
+        Ok(c) => c,
+        Err(e) => {
+            let code = if e.use_stderr() { USAGE } else { OK };
+            let text = e.render().to_string();
+            let _ = if code == OK {
+                write!(out, "{text}")
+            } else {
+                write!(err, "{text}")
+            };
+            return code;
+        }
+    };
+    match dispatch(cli.command, out) {
+        Ok(code) => code,
+        Err(e) => {
+            let _ = writeln!(err, "notchwright: {e}");
+            FAILED
+        }
+    }
+}
+
+fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
+    match command {
+        Command::Height {
+            distance,
+            top,
+            base,
+            slope,
+            lean,
+            away,
+        } => height(
+            out,
+            &distance,
+            &top,
+            &base,
+            slope.as_deref(),
+            lean.as_deref(),
+            away,
+        ),
+        Command::Species { name } => species_list(out, name.as_deref()),
+    }
+}
+
+/// Writes to the output, turning a broken pipe into an error like any other.
+macro_rules! say {
+    ($out:expr, $($arg:tt)*) => {
+        writeln!($out, $($arg)*).map_err(|e| Error::Io(e.to_string()))?
+    };
+}
+
+fn height(
+    out: &mut dyn Write,
+    distance: &str,
+    top: &str,
+    base: &str,
+    slope: Option<&str>,
+    lean: Option<&str>,
+    away: bool,
+) -> Result<i32> {
+    let s = Sighting {
+        distance: units::parse(distance, Kind::Length)?,
+        slope: slope
+            .map(|t| units::parse(t, Kind::Angle))
+            .transpose()?
+            .unwrap_or(0.0),
+        top: units::parse(top, Kind::Angle)?,
+        base: units::parse(base, Kind::Angle)?,
+    };
+    say!(out, "horizontal distance {}", units::metres(s.horizontal()));
+    say!(out, "height {}", units::metres(s.height()?));
+    if let Some(l) = lean {
+        let lean = units::parse(l, Kind::Angle)?;
+        let way = if away { "away" } else { "towards you" };
+        say!(
+            out,
+            "stem length {} leaning {} {way}",
+            units::metres(s.stem_length(lean, !away)?),
+            units::degrees(lean)
+        );
+    }
+    Ok(OK)
+}
+
+fn species_list(out: &mut dyn Write, name: Option<&str>) -> Result<i32> {
+    let list: Vec<&species::Species> = match name {
+        Some(n) => vec![species::lookup(n).ok_or_else(|| {
+            Error::Job(format!(
+                "no species {n:?}; did you mean {:?}?",
+                species::nearest(n).name
+            ))
+        })?],
+        None => species::ALL.iter().collect(),
+    };
+    say!(
+        out,
+        "{:<20} {:>8} {:>10} {:>10}",
+        "species",
+        "green",
+        "seasoned",
+        "strength"
+    );
+    say!(
+        out,
+        "{:<20} {:>8} {:>10} {:>10}",
+        "",
+        "kg/m3",
+        "kg/m3",
+        "MPa"
+    );
+    for s in list {
+        say!(
+            out,
+            "{:<20} {:>8.0} {:>10.0} {:>10.0}",
+            s.name,
+            s.green,
+            s.seasoned,
+            s.strength
+        );
+    }
+    Ok(OK)
+}
