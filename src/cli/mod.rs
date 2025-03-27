@@ -6,6 +6,17 @@ use crate::height::Sighting;
 use crate::species;
 use crate::units::{self, Kind};
 use clap::{Parser, Subcommand};
+
+/// Writes to the output, turning a broken pipe into an error like any other.
+macro_rules! say {
+    ($out:expr, $($arg:tt)*) => {
+        writeln!($out, $($arg)*).map_err(|e| Error::Io(e.to_string()))?
+    };
+}
+
+mod fell;
+
+pub use fell::compass;
 use std::io::Write;
 
 /// The exit codes every command uses.
@@ -50,6 +61,11 @@ enum Command {
         /// the tree leans away from you rather than towards you
         #[arg(long)]
         away: bool,
+    },
+    /// The notch, hinge and back cut for a job, and where the tree can land
+    Fell {
+        /// the job file
+        job: std::path::PathBuf,
     },
     /// The species known, with their weights and strengths
     Species {
@@ -101,14 +117,8 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             away,
         ),
         Command::Species { name } => species_list(out, name.as_deref()),
+        Command::Fell { job } => fell::run(out, &crate::job::read(&job)?),
     }
-}
-
-/// Writes to the output, turning a broken pipe into an error like any other.
-macro_rules! say {
-    ($out:expr, $($arg:tt)*) => {
-        writeln!($out, $($arg)*).map_err(|e| Error::Io(e.to_string()))?
-    };
 }
 
 fn height(

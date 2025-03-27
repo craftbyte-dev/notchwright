@@ -79,6 +79,20 @@ impl Zone {
         })
     }
 
+    /// The same zone about another line of fall.
+    pub fn turned(&self, fall: f64) -> Zone {
+        let half = turn(self.left, self.right) / 2.0;
+        let fall = bearing(fall);
+        let back = fall + 180.0;
+        Zone {
+            fall,
+            left: bearing(fall - half),
+            right: bearing(fall + half),
+            escape: [bearing(back - 45.0), bearing(back + 45.0)],
+            ..self.clone()
+        }
+    }
+
     /// Whether the tree can land on a target: it stands within reach, and some part of its
     /// width lies inside the swath, the crown's half spread counting at its end.
     pub fn hits(&self, t: &Target) -> bool {
@@ -110,13 +124,8 @@ impl Zone {
         // turned is kept
         let order = std::iter::once(0).chain((1..=steps).flat_map(|k| [-k, k]));
         for d in order {
-            let fall = bearing(self.fall + d as f64);
-            let zone = Zone {
-                fall,
-                left: bearing(fall - half),
-                right: bearing(fall + half),
-                ..self.clone()
-            };
+            let zone = self.turned(self.fall + d as f64);
+            let fall = zone.fall;
             let margin = targets
                 .iter()
                 .filter(|t| t.distance <= self.reach)

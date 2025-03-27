@@ -1,22 +1,7 @@
+mod common;
+
+use common::run;
 use notchwright::cli;
-
-pub struct Ran {
-    pub code: i32,
-    pub out: String,
-    pub err: String,
-}
-
-pub fn run(args: &[&str]) -> Ran {
-    let mut argv = vec!["notchwright".to_string()];
-    argv.extend(args.iter().map(|s| s.to_string()));
-    let (mut out, mut err) = (Vec::new(), Vec::new());
-    let code = cli::run(&argv, &mut out, &mut err);
-    Ran {
-        code,
-        out: String::from_utf8(out).unwrap(),
-        err: String::from_utf8(err).unwrap(),
-    }
-}
 
 #[test]
 fn height_from_a_sighting() {
