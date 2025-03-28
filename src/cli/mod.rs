@@ -15,6 +15,7 @@ macro_rules! say {
 }
 
 mod fell;
+mod weigh;
 
 pub use fell::compass;
 use std::io::Write;
@@ -64,6 +65,11 @@ enum Command {
     },
     /// The notch, hinge and back cut for a job, and where the tree can land
     Fell {
+        /// the job file
+        job: std::path::PathBuf,
+    },
+    /// What a tree and its pieces weigh, and where its weight acts
+    Weigh {
         /// the job file
         job: std::path::PathBuf,
     },
@@ -118,6 +124,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         ),
         Command::Species { name } => species_list(out, name.as_deref()),
         Command::Fell { job } => fell::run(out, &crate::job::read(&job)?),
+        Command::Weigh { job } => weigh::run(out, &crate::job::read(&job)?),
     }
 }
 
