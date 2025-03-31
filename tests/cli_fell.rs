@@ -92,3 +92,54 @@ fn compass_points() {
     assert_eq!(compass(202.4), "202 S");
     assert_eq!(compass(202.6), "203 SW");
 }
+
+#[test]
+fn a_back_leaner_wants_wedges() {
+    let back = OAK.replace("lean_bearing = 100", "lean_bearing = 270");
+    let path = job_file("oak-back.toml", &back);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert!(r.out.contains("behind the hinge: lift"), "{}", r.out);
+    assert!(r.out.contains("wedge"), "{}", r.out);
+    // the same tree leaning the way it falls goes on its own
+    let path = job_file("oak-fwd.toml", OAK);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert!(r.out.contains("goes on its own"), "{}", r.out);
+}
+
+#[test]
+fn a_hard_back_lean_and_a_pull_line() {
+    let hard = OAK
+        .replace("lean_bearing = 100", "lean_bearing = 270")
+        .replace(r#"lean = "3 deg""#, r#"lean = "8 deg""#);
+    let text = format!("{hard}pull = {{ at = \"10 m\", anchor = \"20 m\" }}\n");
+    let path = job_file("oak-pull.toml", &text);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS, "{}", r.out);
+    assert!(r.out.contains("more than two wedges stacked"), "{}", r.out);
+    assert!(
+        r.out
+            .contains("a line tied 10.00 m up to an anchor 20.00 m off pulls"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out.contains("inside a tree length and a half"),
+        "{}",
+        r.out
+    );
+}
+
+#[test]
+fn a_side_lean_tapers_the_hinge() {
+    // leaning south while felled east is a lean to the right
+    let side = OAK.replace("lean_bearing = 100", "lean_bearing = 180");
+    let path = job_file("oak-side.toml", &side);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS);
+    assert!(
+        r.out
+            .contains("to the right of the line; leave the hinge thicker on the left"),
+        "{}",
+        r.out
+    );
+}

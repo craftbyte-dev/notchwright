@@ -89,6 +89,26 @@ pub struct FellIn {
     pub error: Option<f64>,
     pub crown_spread: Option<String>,
     pub targets: Option<Vec<TargetIn>>,
+    pub wedge_height: Option<String>,
+    pub pull: Option<PullIn>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PullIn {
+    /// the height the line is tied at on the stem
+    pub at: String,
+    /// how far in front of the stump its anchor is
+    pub anchor: String,
+    pub margin: Option<f64>,
+}
+
+/// A pull line as read: tied at a height to an anchor a distance off, with a margin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PullLine {
+    pub at: f64,
+    pub anchor: f64,
+    pub margin: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -137,6 +157,9 @@ pub struct Fell {
     pub plan: Plan,
     pub zone: Zone,
     pub targets: Vec<Target>,
+    /// how far each felling wedge lifts, m
+    pub wedge_height: f64,
+    pub pull: Option<PullLine>,
 }
 
 /// The job as read and checked.
@@ -327,12 +350,22 @@ impl FellIn {
                 )?,
             });
         }
+        let pull = match &self.pull {
+            Some(p) => Some(PullLine {
+                at: quantity("fell.pull.at", &p.at, Kind::Length)?,
+                anchor: quantity("fell.pull.anchor", &p.anchor, Kind::Length)?,
+                margin: p.margin.unwrap_or(1.5),
+            }),
+            None => None,
+        };
         Ok(Fell {
             bearing: crate::zone::bearing(self.bearing),
             stump,
             plan,
             zone,
             targets,
+            wedge_height: optional("fell.wedge_height", &self.wedge_height, Kind::Length, 0.03)?,
+            pull,
         })
     }
 }
