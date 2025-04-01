@@ -15,6 +15,7 @@ macro_rules! say {
 }
 
 mod fell;
+mod rig;
 mod weigh;
 
 pub use fell::compass;
@@ -73,6 +74,11 @@ enum Command {
         /// the job file
         job: std::path::PathBuf,
     },
+    /// Each piece of a takedown checked against the lowering rig
+    Rig {
+        /// the job file
+        job: std::path::PathBuf,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -125,6 +131,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         Command::Species { name } => species_list(out, name.as_deref()),
         Command::Fell { job } => fell::run(out, &crate::job::read(&job)?),
         Command::Weigh { job } => weigh::run(out, &crate::job::read(&job)?),
+        Command::Rig { job } => rig::run(out, &crate::job::read(&job)?),
     }
 }
 

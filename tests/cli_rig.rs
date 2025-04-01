@@ -1,0 +1,91 @@
+mod common;
+
+use common::{job_file, run};
+use notchwright::cli;
+
+const ASH: &str = r#"
+name = "Ash over the drive"
+
+[tree]
+species = "ash"
+dbh = "550 mm"
+height = "18 m"
+
+[rig]
+rope = "db16"
+knots = ["running bowline"]
+point = "12 m"
+slack = "0.2 m"
+cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]
+"#;
+
+#[test]
+fn a_takedown_with_pieces_too_heavy() {
+    let path = job_file("ash-rig.toml", ASH);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS, "{}{}", r.out, r.err);
+    for want in [
+        "16 mm double braid polyester, 34.2 kN as rigged at its weakest, the running bowline, keeping 60%",
+        "carrying 3.4 kN at 10:1",
+        "through a block at 90% at 12.00 m, 3 wraps on the device at 1.00 m",
+        "the rigging point takes up to",
+        "cut it to 3 kg or less; or let it fall no more than 2.40 m",
+        "cut it to 67 kg or less; as it is, it is too heavy to catch on this rope even on a tight line",
+    ] {
+        assert!(r.out.contains(want), "{want:?} not in\n{}", r.out);
+    }
+    // one row a piece, and a mark on every one that fails
+    let rows: Vec<_> = r
+        .out
+        .lines()
+        .filter(|l| l.starts_with(' ') && l.trim_start().starts_with(|c: char| c.is_ascii_digit()))
+        .collect();
+    assert_eq!(rows.len(), 4, "{}", r.out);
+    assert_eq!(rows.iter().filter(|l| l.ends_with('!')).count(), 4);
+}
+
+#[test]
+fn small_pieces_on_a_stronger_rig() {
+    let light = ASH
+        .replace(
+            r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#,
+            r#"cuts = ["17 m", "16.4 m", "15.9 m"]"#,
+        )
+        .replace(
+            r#"knots = ["running bowline"]"#,
+            r#"knots = ["eye splice"]"#,
+        )
+        .replace(r#"point = "12 m""#, "point = \"17.5 m\"\nfactor = 5");
+    let path = job_file("ash-light.toml", &light);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::OK, "{}{}", r.out, r.err);
+    assert!(r.out.contains("every piece is within the rig"), "{}", r.out);
+}
+
+#[test]
+fn advice_for_a_hand_that_cannot_hold() {
+    let one = ASH
+        .replace(
+            r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#,
+            r#"cuts = ["16.9 m"]"#,
+        )
+        .replace(
+            r#"point = "12 m""#,
+            "point = \"17.5 m\"\nwraps = 0\nfactor = 5\nhand = \"0.05 kN\"",
+        );
+    let path = job_file("ash-hand.toml", &one);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS, "{}", r.out);
+    assert!(r.out.contains("take another wrap"), "{}", r.out);
+}
+
+#[test]
+fn a_job_with_no_rig() {
+    let path = job_file(
+        "birch-rig.toml",
+        "[tree]\nspecies = \"birch\"\ndbh = \"300 mm\"\nheight = \"14 m\"\n",
+    );
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FAILED);
+    assert!(r.err.contains("has no [rig] section"), "{}", r.err);
+}
