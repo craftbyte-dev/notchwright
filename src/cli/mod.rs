@@ -16,6 +16,7 @@ macro_rules! say {
 
 mod fell;
 mod rig;
+mod tables;
 mod weigh;
 
 pub use fell::compass;
@@ -79,6 +80,25 @@ enum Command {
         /// the job file
         job: std::path::PathBuf,
     },
+    /// The rigging ropes known, with their strengths and working loads
+    Ropes,
+    /// What each knot and a tight bend leave of a rope's strength
+    Knots,
+    /// The shock of catching one falling piece on a rope
+    Shock {
+        /// the piece, such as 120kg
+        #[arg(long)]
+        mass: String,
+        /// how far it falls before the rope comes tight
+        #[arg(long)]
+        drop: String,
+        /// the rope, by its short name
+        #[arg(long, default_value = "db16")]
+        rope: String,
+        /// the rope in use, from the device to the piece
+        #[arg(long)]
+        length: String,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -132,6 +152,14 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         Command::Fell { job } => fell::run(out, &crate::job::read(&job)?),
         Command::Weigh { job } => weigh::run(out, &crate::job::read(&job)?),
         Command::Rig { job } => rig::run(out, &crate::job::read(&job)?),
+        Command::Ropes => tables::ropes(out),
+        Command::Knots => tables::knots(out),
+        Command::Shock {
+            mass,
+            drop,
+            rope,
+            length,
+        } => tables::shock(out, &mass, &drop, &rope, &length),
     }
 }
 
