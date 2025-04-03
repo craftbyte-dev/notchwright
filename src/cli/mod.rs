@@ -15,6 +15,7 @@ macro_rules! say {
 }
 
 mod fell;
+mod kit;
 mod rig;
 mod tables;
 mod weigh;
@@ -99,6 +100,29 @@ enum Command {
         #[arg(long)]
         length: String,
     },
+    /// What a pulley system gives, such as 3:1 or MFL
+    Pulley {
+        /// the system, by name or as its sheaves: M moving, F fixed, then A or L
+        system: String,
+        /// a load to work out the pull for, such as 4kN
+        #[arg(long)]
+        load: Option<String>,
+        /// the efficiency of each sheave
+        #[arg(long, default_value_t = 0.9)]
+        efficiency: f64,
+    },
+    /// The lightest lifting sling for a piece in a hitch
+    Sling {
+        /// the piece, such as 1.5t
+        #[arg(long)]
+        load: String,
+        /// vertical, choker or basket
+        #[arg(long, default_value = "choker")]
+        hitch: String,
+        /// the choke's angle, or the basket legs' angle from upright, degrees
+        #[arg(long)]
+        angle: Option<f64>,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -153,6 +177,12 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         Command::Weigh { job } => weigh::run(out, &crate::job::read(&job)?),
         Command::Rig { job } => rig::run(out, &crate::job::read(&job)?),
         Command::Ropes => tables::ropes(out),
+        Command::Pulley {
+            system,
+            load,
+            efficiency,
+        } => kit::pulley(out, &system, load.as_deref(), efficiency),
+        Command::Sling { load, hitch, angle } => kit::sling(out, &load, &hitch, angle),
         Command::Knots => tables::knots(out),
         Command::Shock {
             mass,

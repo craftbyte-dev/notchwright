@@ -72,3 +72,10 @@ fn reading_and_writing_codes() {
         assert!(err.to_string().starts_with("pulleys: "), "{bad}: {err}");
     }
 }
+
+#[test]
+fn any_text_is_refused_without_a_panic() {
+    for text in ["MFé", "é", "MF\u{2192}L", "\u{1F333}A", "ML\u{301}"] {
+        assert!(System::parse(text).is_err(), "{text}");
+    }
+}

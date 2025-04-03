@@ -53,12 +53,14 @@ impl System {
                 "{text:?} is not a pulley system such as 3:1 or MFL"
             ))
         };
-        let (sheaves, last) = code.split_at(code.len().checked_sub(1).ok_or_else(bad)?);
-        let end = match last {
-            "A" => End::Anchor,
-            "L" => End::Load,
+        // split off the last letter by characters, not bytes, so any text is safe
+        let mut letters = code.chars();
+        let end = match letters.next_back() {
+            Some('A') => End::Anchor,
+            Some('L') => End::Load,
             _ => return Err(bad()),
         };
+        let sheaves = letters.as_str();
         let parts = sheaves
             .chars()
             .map(|c| match c {
