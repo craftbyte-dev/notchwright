@@ -123,6 +123,27 @@ enum Command {
         #[arg(long)]
         angle: Option<f64>,
     },
+    /// A crane pick against the load chart, picked and landed
+    Crane {
+        /// the chart as radius:tonnes pairs, such as "3:12, 6:7.5, 10:4"
+        #[arg(long)]
+        chart: String,
+        /// the piece, such as 2.4t
+        #[arg(long)]
+        mass: String,
+        /// the radius it is picked at
+        #[arg(long)]
+        radius: String,
+        /// the radius it is landed at
+        #[arg(long)]
+        land: Option<String>,
+        /// the hook block, slings and shackles under the hook
+        #[arg(long, default_value = "150kg")]
+        rigging: String,
+        /// a margin on the piece's guessed weight, as a fraction
+        #[arg(long, default_value_t = 0.2)]
+        margin: f64,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -183,6 +204,24 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             efficiency,
         } => kit::pulley(out, &system, load.as_deref(), efficiency),
         Command::Sling { load, hitch, angle } => kit::sling(out, &load, &hitch, angle),
+        Command::Crane {
+            chart,
+            mass,
+            radius,
+            land,
+            rigging,
+            margin,
+        } => kit::crane(
+            out,
+            kit::CraneArgs {
+                chart: &chart,
+                mass: &mass,
+                radius: &radius,
+                land: land.as_deref(),
+                rigging: &rigging,
+                margin,
+            },
+        ),
         Command::Knots => tables::knots(out),
         Command::Shock {
             mass,

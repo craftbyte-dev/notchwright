@@ -67,3 +67,58 @@ fn choosing_a_sling() {
         assert_eq!(run(&bad).code, cli::FAILED, "{bad:?}");
     }
 }
+
+const CHART: &str = "3:12, 6:7.5, 10:4, 14:2.5";
+
+#[test]
+fn a_crane_pick() {
+    let r = run(&["crane", "--chart", CHART, "--mass", "2t", "--radius", "8m"]);
+    assert_eq!(r.code, cli::OK, "{}{}", r.out, r.err);
+    assert!(
+        r.out
+            .contains("picked at 8.00 m: 2.55 t against 4.0 t on the chart, 64%; routine"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out
+            .contains("the pick is the piece with 20% on its weight and 150 kg of rigging"),
+        "{}",
+        r.out
+    );
+    // landed further out the same pick is critical
+    let land = run(&[
+        "crane", "--chart", CHART, "--mass", "2t", "--radius", "8m", "--land", "12m",
+    ]);
+    assert_eq!(land.code, cli::FINDINGS);
+    assert!(
+        land.out.contains(
+            "landed at 12.00 m: 2.55 t against 2.5 t on the chart, 102%; not to be lifted"
+        ),
+        "{}",
+        land.out
+    );
+    let far = run(&[
+        "crane", "--chart", CHART, "--mass", "500kg", "--radius", "16m",
+    ]);
+    assert!(
+        far.out.contains("beyond the chart's 14.00 m"),
+        "{}",
+        far.out
+    );
+    let critical = run(&[
+        "crane", "--chart", CHART, "--mass", "2.4t", "--radius", "8m",
+    ]);
+    assert!(critical.out.contains("a critical lift"), "{}", critical.out);
+    let bad = run(&[
+        "crane",
+        "--chart",
+        "3:12, 6:13",
+        "--mass",
+        "1t",
+        "--radius",
+        "4m",
+    ]);
+    assert_eq!(bad.code, cli::FAILED);
+    assert!(bad.err.contains("crane: the chart rises"), "{}", bad.err);
+}

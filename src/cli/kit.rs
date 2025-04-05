@@ -1,6 +1,7 @@
 //! The kit commands: what a pulley system gives and what a sling takes.
 
 use super::{FINDINGS, OK};
+use crate::crane;
 use crate::error::{Error, Result};
 use crate::pulleys::System;
 use crate::slings::{self, Hitch};
@@ -87,4 +88,54 @@ pub fn sling(out: &mut dyn Write, load: &str, hitch: &str, angle: Option<f64>) -
             Ok(FINDINGS)
         }
     }
+}
+
+pub struct CraneArgs<'a> {
+    pub chart: &'a str,
+    pub mass: &'a str,
+    pub radius: &'a str,
+    pub land: Option<&'a str>,
+    pub rigging: &'a str,
+    pub margin: f64,
+}
+
+pub fn crane(out: &mut dyn Write, a: CraneArgs) -> Result<i32> {
+    let chart = crane::Chart::parse(a.chart)?;
+    let mass = units::parse(a.mass, Kind::Mass)?;
+    let rigging = units::parse(a.rigging, Kind::Mass)?;
+    let mut radii = vec![("picked", units::parse(a.radius, Kind::Length)?)];
+    if let Some(l) = a.land {
+        radii.push(("landed", units::parse(l, Kind::Length)?));
+    }
+    let mut worst = crane::Grade::Routine;
+    for (what, r) in radii {
+        let p = crane::pick(&chart, mass, rigging, a.margin, r)?;
+        let reading = match (p.capacity, p.percent) {
+            (Some(c), Some(pc)) => format!("{c:.1} t on the chart, {pc:.0}%"),
+            _ => format!("beyond the chart's {}", units::metres(chart.reach())),
+        };
+        let grade = match p.grade {
+            crane::Grade::Routine => "routine",
+            crane::Grade::Critical => "a critical lift: plan and supervise it as one",
+            crane::Grade::Refused => "not to be lifted",
+        };
+        say!(
+            out,
+            "{what} at {}: {:.2} t against {reading}; {grade}",
+            units::metres(r),
+            p.tonnes
+        );
+        worst = worst.max(p.grade);
+    }
+    say!(
+        out,
+        "the pick is the piece with {:.0}% on its weight and {} of rigging",
+        a.margin * 100.0,
+        units::kilograms(rigging)
+    );
+    Ok(if worst == crane::Grade::Routine {
+        OK
+    } else {
+        FINDINGS
+    })
 }
