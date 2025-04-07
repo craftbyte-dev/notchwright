@@ -16,6 +16,7 @@ pub mod knots;
 pub mod notch;
 pub mod pieces;
 pub mod pulleys;
+pub mod report;
 pub mod rig;
 pub mod rope;
 pub mod shock;

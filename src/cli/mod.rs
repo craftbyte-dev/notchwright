@@ -70,11 +70,17 @@ enum Command {
     Fell {
         /// the job file
         job: std::path::PathBuf,
+        /// write the plan as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// What a tree and its pieces weigh, and where its weight acts
     Weigh {
         /// the job file
         job: std::path::PathBuf,
+        /// write the weights as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Each piece of a takedown checked against the lowering rig
     Rig {
@@ -194,8 +200,31 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             away,
         ),
         Command::Species { name } => species_list(out, name.as_deref()),
-        Command::Fell { job } => fell::run(out, &crate::job::read(&job)?),
-        Command::Weigh { job } => weigh::run(out, &crate::job::read(&job)?),
+        Command::Fell { job, json } => {
+            let job = crate::job::read(&job)?;
+            if json {
+                let r = crate::report::fell(&job)?;
+                say!(out, "{}", crate::report::json(&r)?);
+                return Ok(if r.in_the_way.is_empty() && r.warnings.is_empty() {
+                    OK
+                } else {
+                    FINDINGS
+                });
+            }
+            fell::run(out, &job)
+        }
+        Command::Weigh { job, json } => {
+            let job = crate::job::read(&job)?;
+            if json {
+                say!(
+                    out,
+                    "{}",
+                    crate::report::json(&crate::report::weigh(&job)?)?
+                );
+                return Ok(OK);
+            }
+            weigh::run(out, &job)
+        }
         Command::Rig { job } => rig::run(out, &crate::job::read(&job)?),
         Command::Ropes => tables::ropes(out),
         Command::Pulley {
