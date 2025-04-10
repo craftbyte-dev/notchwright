@@ -186,3 +186,112 @@ pub fn weigh(job: &Job) -> Result<WeighReport> {
 pub fn json<T: Serialize>(report: &T) -> Result<String> {
     serde_json::to_string_pretty(report).map_err(|e| Error::Io(e.to_string()))
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StepReport {
+    pub piece: PieceReport,
+    pub tie: f64,
+    pub drop: f64,
+    pub rope: f64,
+    pub peak: f64,
+    pub factor: f64,
+    pub point: f64,
+    pub hold: f64,
+    pub ok: bool,
+    pub problems: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RigReport {
+    pub name: String,
+    pub rope: &'static str,
+    pub strength: f64,
+    pub weakest: String,
+    pub limit: f64,
+    pub factor: f64,
+    pub point: f64,
+    pub device: f64,
+    pub steps: Vec<StepReport>,
+    pub worst_point: f64,
+    pub failures: usize,
+}
+
+/// Every piece of a job's takedown checked.
+pub fn rig(job: &Job) -> Result<RigReport> {
+    let r = job
+        .rig
+        .as_ref()
+        .ok_or_else(|| Error::Job(format!("{}: the job has no [rig] section", job.name)))?;
+    let td = &r.takedown;
+    let s = &td.setup;
+    let steps = td.steps(&r.pieces)?;
+    Ok(RigReport {
+        name: job.name.clone(),
+        rope: s.rigged.rope.name,
+        strength: s.rigged.strength()?,
+        weakest: s.rigged.weakest()?,
+        limit: s.limit()?,
+        factor: s.factor,
+        point: td.point,
+        device: td.device,
+        worst_point: crate::takedown::worst_point(&steps),
+        failures: crate::takedown::failures(&steps).len(),
+        steps: steps
+            .iter()
+            .map(|st| StepReport {
+                piece: PieceReport::from(&st.piece),
+                tie: st.tie,
+                drop: st.drop,
+                rope: st.rope,
+                peak: st.check.catch.peak,
+                factor: st.check.catch.factor,
+                point: st.check.point.force,
+                hold: st.check.tensions.hold,
+                ok: st.check.ok(),
+                problems: st.check.problems.clone(),
+            })
+            .collect(),
+    })
+}
+
+/// Writes rows as CSV, quoting any cell that holds a comma, a quote or a line break.
+pub fn csv(rows: &[Vec<String>]) -> String {
+    let cell = |c: &String| {
+        if c.contains([',', '"', '\n']) {
+            format!("\"{}\"", c.replace('"', "\"\""))
+        } else {
+            c.clone()
+        }
+    };
+    rows.iter()
+        .map(|r| r.iter().map(cell).collect::<Vec<_>>().join(",") + "\n")
+        .collect()
+}
+
+/// The takedown as CSV rows, a heading first.
+pub fn rig_rows(r: &RigReport) -> Vec<Vec<String>> {
+    let mut rows = vec![[
+        "from m", "to m", "mass kg", "tie m", "drop m", "rope m", "peak kN", "times", "point kN",
+        "hold kN", "ok", "problems",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()];
+    for s in &r.steps {
+        rows.push(vec![
+            format!("{:.2}", s.piece.from),
+            format!("{:.2}", s.piece.to),
+            format!("{:.1}", s.piece.mass),
+            format!("{:.2}", s.tie),
+            format!("{:.2}", s.drop),
+            format!("{:.2}", s.rope),
+            format!("{:.2}", s.peak),
+            format!("{:.2}", s.factor),
+            format!("{:.2}", s.point),
+            format!("{:.3}", s.hold),
+            s.ok.to_string(),
+            s.problems.join("; "),
+        ]);
+    }
+    rows
+}

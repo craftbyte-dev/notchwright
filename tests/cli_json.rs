@@ -72,3 +72,44 @@ fn the_weights_as_json() {
     assert!(b["forward"].is_null() && b["pieces_mass"].is_null());
     assert_eq!(b["pieces"], serde_json::json!([]));
 }
+
+#[test]
+fn the_takedown_as_json_and_csv() {
+    let path = job_file("oak-json-rig.toml", OAK);
+    let (code, v) = json(&["rig", "--json", path.to_str().unwrap()]);
+    let steps = v["steps"].as_array().unwrap();
+    assert_eq!(steps.len(), 2);
+    let fails = steps.iter().filter(|s| s["ok"] == false).count();
+    assert_eq!(v["failures"].as_u64().unwrap() as usize, fails);
+    assert_eq!(code, if fails == 0 { cli::OK } else { cli::FINDINGS });
+    assert_eq!(v["rope"], "16 mm double braid polyester");
+    let worst = steps
+        .iter()
+        .map(|s| s["point"].as_f64().unwrap())
+        .fold(0.0, f64::max);
+    assert_eq!(v["worst_point"].as_f64().unwrap(), worst);
+    let csv = run(&["rig", "--csv", path.to_str().unwrap()]);
+    let lines: Vec<_> = csv.out.lines().collect();
+    assert_eq!(lines.len(), 3, "{}", csv.out);
+    assert!(
+        lines[0].starts_with("from m,to m,mass kg,tie m,drop m"),
+        "{}",
+        lines[0]
+    );
+    assert!(lines[1].starts_with("18.00,21.00,"), "{}", lines[1]);
+    let both = run(&["rig", "--csv", "--json", path.to_str().unwrap()]);
+    assert_eq!(both.code, cli::USAGE);
+}
+
+#[test]
+fn csv_cells_are_quoted_when_they_must_be() {
+    use notchwright::report::csv;
+    let rows = vec![
+        vec!["a".to_string(), "b, c".to_string()],
+        vec!["say \"hi\"".to_string(), "two\nlines".to_string()],
+    ];
+    assert_eq!(
+        csv(&rows),
+        "a,\"b, c\"\n\"say \"\"hi\"\"\",\"two\nlines\"\n"
+    );
+}

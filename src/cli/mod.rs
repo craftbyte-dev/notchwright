@@ -86,6 +86,12 @@ enum Command {
     Rig {
         /// the job file
         job: std::path::PathBuf,
+        /// write the checks as JSON
+        #[arg(long, conflicts_with = "csv")]
+        json: bool,
+        /// write the checks as CSV
+        #[arg(long)]
+        csv: bool,
     },
     /// The rigging ropes known, with their strengths and working loads
     Ropes,
@@ -225,7 +231,20 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             }
             weigh::run(out, &job)
         }
-        Command::Rig { job } => rig::run(out, &crate::job::read(&job)?),
+        Command::Rig { job, json, csv } => {
+            let job = crate::job::read(&job)?;
+            if json || csv {
+                let r = crate::report::rig(&job)?;
+                if json {
+                    say!(out, "{}", crate::report::json(&r)?);
+                } else {
+                    write!(out, "{}", crate::report::csv(&crate::report::rig_rows(&r)))
+                        .map_err(|e| Error::Io(e.to_string()))?;
+                }
+                return Ok(if r.failures == 0 { OK } else { FINDINGS });
+            }
+            rig::run(out, &job)
+        }
         Command::Ropes => tables::ropes(out),
         Command::Pulley {
             system,
