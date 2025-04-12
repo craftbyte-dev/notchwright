@@ -113,3 +113,22 @@ fn csv_cells_are_quoted_when_they_must_be() {
         "a,\"b, c\"\n\"say \"\"hi\"\"\",\"two\nlines\"\n"
     );
 }
+
+#[test]
+fn the_text_and_the_json_agree() {
+    let path = job_file("oak-agree.toml", OAK);
+    let (_, v) = json(&["rig", "--json", path.to_str().unwrap()]);
+    let text = run(&["rig", path.to_str().unwrap()]).out;
+    for s in v["steps"].as_array().unwrap() {
+        if s["ok"] == false {
+            let advice = s["advice"].as_str().unwrap();
+            assert!(
+                !advice.is_empty() && text.contains(advice),
+                "{advice:?} not in\n{text}"
+            );
+        } else {
+            assert_eq!(s["advice"], "");
+        }
+    }
+    assert!(text.contains(v["redirect"].as_str().unwrap()), "{text}");
+}

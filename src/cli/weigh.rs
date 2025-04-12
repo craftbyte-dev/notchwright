@@ -4,55 +4,52 @@
 use super::OK;
 use crate::error::{Error, Result};
 use crate::job::Job;
-use crate::pieces;
+use crate::report;
 use crate::units::{self, kilograms, metres, millimetres};
 use std::io::Write;
 
 pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
+    let r = report::weigh(job)?;
     let t = &job.tree;
-    say!(out, "{}", job.name);
+    say!(out, "{}", r.name);
     say!(
         out,
         "{} {} tall, {} at breast height, {:.2} m3 of stem",
-        t.species.name,
-        metres(t.stem.height),
+        r.species,
+        metres(r.height),
         millimetres(t.stem.diameter(crate::stem::BREAST_HEIGHT)),
-        t.stem.total()
+        r.stem_volume
     );
-    say!(out, "stem   {:>9}", kilograms(t.stem_mass()));
+    say!(out, "stem   {:>9}", kilograms(r.stem_mass));
     say!(
         out,
         "crown  {:>9}  ({:.0}% of the stem)",
-        kilograms(t.crown_mass()),
+        kilograms(r.crown_mass),
         t.crown * 100.0
     );
     say!(
         out,
         "tree   {:>9}  {:.1} kN",
-        kilograms(t.mass()),
-        units::weight(t.mass())
+        kilograms(r.mass),
+        units::weight(r.mass)
     );
-    let fall = job.fell.as_ref().map(|f| f.bearing);
-    let b = t.balance(fall.unwrap_or(0.0))?;
-    say!(out, "centre of gravity {} up", metres(b.height));
-    if let Some(bearing) = fall {
-        let along = if b.forward >= 0.0 {
-            "forward of"
-        } else {
-            "behind"
-        };
-        let side = if b.side >= 0.0 { "right" } else { "left" };
+    say!(out, "centre of gravity {} up", metres(r.centre_height));
+    if let (Some(forward), Some(side), Some(f)) = (r.forward, r.side, job.fell.as_ref()) {
         say!(
             out,
             "  {} {} the stump on a fall to {}, {} to the {}",
-            metres(b.forward.abs()),
-            along,
-            super::compass(bearing),
-            metres(b.side.abs()),
-            side
+            metres(forward.abs()),
+            if forward >= 0.0 {
+                "forward of"
+            } else {
+                "behind"
+            },
+            super::compass(f.bearing),
+            metres(side.abs()),
+            if side >= 0.0 { "right" } else { "left" }
         );
     }
-    if let Some(rig) = &job.rig {
+    if let Some(total) = r.pieces_mass {
         say!(out, "");
         say!(
             out,
@@ -63,25 +60,28 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
             "mass",
             "balance"
         );
-        for p in &rig.pieces {
+        for p in &r.pieces {
             say!(
                 out,
-                "{:>5.1} {:>5.1} m {:>8} {:>8} {:>8} {:>7} m",
+                "{:>5.1} {:>5.1} m {:>8} {:>8} {:>8} {:>7.2} m",
                 p.from,
                 p.to,
                 millimetres(p.butt),
                 millimetres(p.tip),
                 kilograms(p.mass),
-                format!("{:.2}", p.balance())
+                p.balance
             );
         }
-        let heaviest =
-            pieces::heaviest(&rig.pieces).ok_or_else(|| Error::Job("no pieces".into()))?;
+        let heaviest = r
+            .pieces
+            .iter()
+            .max_by(|a, b| a.mass.total_cmp(&b.mass))
+            .ok_or_else(|| Error::Job("no pieces".into()))?;
         say!(
             out,
             "{} pieces, {} in all; the heaviest {} from {} m",
-            rig.pieces.len(),
-            kilograms(pieces::total(&rig.pieces)),
+            r.pieces.len(),
+            kilograms(total),
             kilograms(heaviest.mass),
             heaviest.from
         );

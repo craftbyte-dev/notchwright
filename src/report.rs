@@ -3,8 +3,12 @@
 //! in kilograms, every force in kilonewtons and every angle in degrees.
 
 use crate::error::{Error, Result};
+use crate::friction::Redirect;
 use crate::job::Job;
 use crate::pieces::{self, Piece};
+use crate::rig::Setup;
+use crate::takedown::Step;
+use crate::units::{kilograms, metres};
 use crate::wedge;
 use serde::Serialize;
 
@@ -199,6 +203,8 @@ pub struct StepReport {
     pub hold: f64,
     pub ok: bool,
     pub problems: Vec<String>,
+    /// what to change, empty when the piece is within the rig
+    pub advice: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -209,11 +215,34 @@ pub struct RigReport {
     pub weakest: String,
     pub limit: f64,
     pub factor: f64,
+    pub redirect: String,
+    pub wraps: f64,
     pub point: f64,
     pub device: f64,
     pub steps: Vec<StepReport>,
     pub worst_point: f64,
     pub failures: usize,
+}
+
+/// What to do about a piece the rig cannot take; empty when it can.
+pub fn advice(setup: &Setup, step: &Step) -> Result<String> {
+    let mut setup = setup.clone();
+    setup.length = step.rope;
+    let mut parts = Vec::new();
+    if step.check.catch.peak > step.check.limit {
+        let most = setup.heaviest(step.drop)?;
+        parts.push(format!("cut it to {} or less", kilograms(most)));
+        match setup.longest_drop(step.piece.mass)? {
+            Some(d) => parts.push(format!("or let it fall no more than {}", metres(d))),
+            None => parts.push(
+                "as it is, it is too heavy to catch on this rope even on a tight line".into(),
+            ),
+        }
+    }
+    if step.check.tensions.hold > setup.hand {
+        parts.push("take another wrap".into());
+    }
+    Ok(parts.join("; "))
 }
 
 /// Every piece of a job's takedown checked.
@@ -225,6 +254,26 @@ pub fn rig(job: &Job) -> Result<RigReport> {
     let td = &r.takedown;
     let s = &td.setup;
     let steps = td.steps(&r.pieces)?;
+    let mut reports = Vec::with_capacity(steps.len());
+    for st in &steps {
+        reports.push(StepReport {
+            piece: PieceReport::from(&st.piece),
+            tie: st.tie,
+            drop: st.drop,
+            rope: st.rope,
+            peak: st.check.catch.peak,
+            factor: st.check.catch.factor,
+            point: st.check.point.force,
+            hold: st.check.tensions.hold,
+            ok: st.check.ok(),
+            problems: st.check.problems.clone(),
+            advice: advice(s, st)?,
+        });
+    }
+    let redirect = match s.redirect {
+        Redirect::Block { efficiency } => format!("a block at {:.0}%", efficiency * 100.0),
+        Redirect::Crotch { angle, .. } => format!("a natural crotch bending it {angle:.0} deg"),
+    };
     Ok(RigReport {
         name: job.name.clone(),
         rope: s.rigged.rope.name,
@@ -232,25 +281,13 @@ pub fn rig(job: &Job) -> Result<RigReport> {
         weakest: s.rigged.weakest()?,
         limit: s.limit()?,
         factor: s.factor,
+        redirect,
+        wraps: s.device.wraps,
         point: td.point,
         device: td.device,
         worst_point: crate::takedown::worst_point(&steps),
         failures: crate::takedown::failures(&steps).len(),
-        steps: steps
-            .iter()
-            .map(|st| StepReport {
-                piece: PieceReport::from(&st.piece),
-                tie: st.tie,
-                drop: st.drop,
-                rope: st.rope,
-                peak: st.check.catch.peak,
-                factor: st.check.catch.factor,
-                point: st.check.point.force,
-                hold: st.check.tensions.hold,
-                ok: st.check.ok(),
-                problems: st.check.problems.clone(),
-            })
-            .collect(),
+        steps: reports,
     })
 }
 
