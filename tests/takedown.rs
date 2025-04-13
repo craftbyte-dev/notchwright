@@ -153,3 +153,65 @@ fn a_piece_below_the_device_cannot_be_lowered() {
     low.to = 0.8;
     assert!(r.takedown.step(&low).is_err());
 }
+
+#[test]
+fn letting_heavy_pieces_run() {
+    let held = job::parse(ASH, "ash.toml").unwrap().rig.unwrap();
+    let run = ASH.replace(r#"slack = "0.2 m""#, "slack = \"0.2 m\"\nlet_run = true");
+    let r = job::parse(&run, "ash.toml").unwrap().rig.unwrap();
+    let slip = r.takedown.setup.slip().unwrap();
+    let a = held.takedown.steps(&held.pieces).unwrap();
+    let b = r.takedown.steps(&r.pieces).unwrap();
+    for (h, l) in a.iter().zip(&b) {
+        // letting it run never makes a catch harder, and caps it at the slip
+        assert!(l.check.catch.peak <= h.check.catch.peak + 1e-12);
+        assert!(l.check.catch.peak <= slip.max(h.check.catch.peak) + 1e-12);
+        if h.check.catch.peak > slip {
+            assert!(
+                l.check.run > 0.0 && l.lowest < h.lowest,
+                "{} {}",
+                l.check.run,
+                l.lowest
+            );
+        }
+    }
+}
+
+#[test]
+fn a_piece_that_reaches_the_ground() {
+    let low = r#"
+[tree]
+species = "ash"
+dbh = "300 mm"
+height = "6 m"
+
+[rig]
+rope = "db16"
+point = "2.5 m"
+slack = "0.2 m"
+cuts = ["2.6 m"]
+"#;
+    let r = job::parse(low, "low.toml").unwrap().rig.unwrap();
+    let s = &r.takedown.steps(&r.pieces).unwrap()[0];
+    assert!(
+        s.check
+            .problems
+            .iter()
+            .any(|p| p.contains("will hit before the line stops it")),
+        "{:?}",
+        s.check.problems
+    );
+    // tied high on a tall spar the same piece swings clear
+    let high = low
+        .replace(r#"height = "6 m""#, r#"height = "16 m""#)
+        .replace(r#"point = "2.5 m""#, r#"point = "12 m""#)
+        .replace(r#"cuts = ["2.6 m"]"#, r#"cuts = ["12.6 m"]"#);
+    let r = job::parse(&high, "high.toml").unwrap().rig.unwrap();
+    let s = &r.takedown.steps(&r.pieces).unwrap()[0];
+    assert!(
+        !s.check.problems.iter().any(|p| p.contains("will hit")),
+        "{:?}",
+        s.check.problems
+    );
+    assert!(s.lowest > 0.0);
+}

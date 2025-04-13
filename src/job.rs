@@ -136,6 +136,7 @@ pub struct RigIn {
     pub slack: Option<String>,
     pub factor: Option<f64>,
     pub hand: Option<String>,
+    pub let_run: Option<bool>,
     pub cuts: Option<Vec<String>>,
     pub piece_length: Option<String>,
     pub down_to: Option<String>,
@@ -414,6 +415,7 @@ impl RigIn {
             fall_angle: 0.0,
             factor: self.factor.unwrap_or(rope::DYNAMIC),
             hand: optional("rig.hand", &self.hand, Kind::Force, 0.3)?,
+            let_run: self.let_run.unwrap_or(false),
         };
         let point = quantity("rig.point", &self.point, Kind::Length)?;
         let device = optional("rig.device", &self.device, Kind::Length, 1.0)?;

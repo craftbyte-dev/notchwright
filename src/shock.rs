@@ -86,3 +86,45 @@ pub fn heaviest(limit: f64, drop: f64, rope: &Rope, length: f64) -> Result<f64> 
     }
     Ok(lo)
 }
+
+/// A piece caught by a line that runs once it is pulled past a tension, as a ground worker
+/// lets a heavy piece run through the device to take the shock out of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Run {
+    pub catch: Catch,
+    /// how far the line runs before the piece stops, m; nought when it never slips
+    pub run: f64,
+}
+
+/// The catch of a piece on a line that slips at `slip` kN: the peak is the lesser of the
+/// elastic peak and the slip, and the work the line does running takes the rest of the
+/// energy of the fall.
+pub fn let_run(mass: f64, drop: f64, rope: &Rope, length: f64, slip: f64) -> Result<Run> {
+    let elastic = catch(mass, drop, rope, length)?;
+    if slip.is_nan() || elastic.peak <= slip {
+        return Ok(Run {
+            catch: elastic,
+            run: 0.0,
+        });
+    }
+    let w = elastic.weight;
+    if slip <= w {
+        return Err(Error::Shock(format!(
+            "the line slips at {slip:.2} kN, under the piece's own {w:.2} kN: it would run away"
+        )));
+    }
+    let k = rope.stiffness() / length;
+    let x = slip / k;
+    // all the energy of the fall and the stretch, less what the stretched rope holds,
+    // goes into the line running against the slip, with the piece's weight still on it
+    let run = (w * (drop + x) - 0.5 * k * x * x) / (slip - w);
+    Ok(Run {
+        catch: Catch {
+            peak: slip,
+            factor: slip / w,
+            stretch: x,
+            ..elastic
+        },
+        run: run.max(0.0),
+    })
+}

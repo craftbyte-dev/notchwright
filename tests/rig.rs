@@ -24,6 +24,7 @@ fn setup() -> Setup {
         fall_angle: 0.0,
         factor: rope::DYNAMIC,
         hand: 0.3,
+        let_run: false,
     }
 }
 

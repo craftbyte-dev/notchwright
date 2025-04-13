@@ -24,12 +24,17 @@ pub struct Setup {
     pub factor: f64,
     /// the most the ground worker can hold on the tail, kN
     pub hand: f64,
+    /// whether the ground worker lets the line run when it pulls past what the hand,
+    /// the device and the redirect hold, rather than holding it fast
+    pub let_run: bool,
 }
 
 /// A rig checked for a piece.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Check {
     pub catch: Catch,
+    /// how far the line ran through the device, m
+    pub run: f64,
     pub tensions: Tensions,
     pub point: Resultant,
     /// the most the line may carry: the rope's strength as rigged over the design factor
@@ -55,7 +60,15 @@ impl Setup {
     /// Checks the rig for a piece of a mass falling a drop before the rope comes tight.
     pub fn check(&self, mass: f64, drop: f64) -> Result<Check> {
         let limit = self.limit()?;
-        let catch = shock::catch(mass, drop, self.rigged.rope, self.length)?;
+        let (catch, run) = if self.let_run {
+            let r = shock::let_run(mass, drop, self.rigged.rope, self.length, self.slip()?)?;
+            (r.catch, r.run)
+        } else {
+            (
+                shock::catch(mass, drop, self.rigged.rope, self.length)?,
+                0.0,
+            )
+        };
         let tensions = friction::tensions(catch.peak, self.redirect, self.device)?;
         let point = anchor::resultant(&[
             Leg {
@@ -84,11 +97,18 @@ impl Setup {
         }
         Ok(Check {
             catch,
+            run,
             tensions,
             point,
             limit,
             problems,
         })
+    }
+
+    /// The tension on the load leg at which the line runs: what the hand holds on the
+    /// tail, through the device's wraps and the redirect.
+    pub fn slip(&self) -> Result<f64> {
+        Ok(self.hand * self.device.ratio()? * self.redirect.ratio()?)
     }
 
     /// The heaviest piece this rig takes after a drop, kg.

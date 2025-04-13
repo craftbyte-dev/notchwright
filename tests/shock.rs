@@ -83,3 +83,28 @@ fn catches_that_cannot_be() {
     let err = shock::catch(0.0, 1.0, r, 10.0).unwrap_err();
     assert!(err.to_string().starts_with("shock: "), "{err}");
 }
+
+#[test]
+fn letting_it_run() {
+    let r = rope::lookup("db16").unwrap();
+    let held = shock::catch(150.0, 2.0, r, 25.0).unwrap();
+    // a slip above the elastic peak never comes into it
+    let tight = shock::let_run(150.0, 2.0, r, 25.0, held.peak + 1.0).unwrap();
+    assert_eq!((tight.catch, tight.run), (held, 0.0));
+    // a slip under it caps the peak and the line runs
+    let run = shock::let_run(150.0, 2.0, r, 25.0, 6.0).unwrap();
+    assert_eq!(run.catch.peak, 6.0);
+    assert!(run.run > 0.0);
+    // the energy balances: the fall and the run against the stretched rope and the slip
+    let w = weight(150.0);
+    let k = r.stiffness() / 25.0;
+    let x = run.catch.stretch;
+    let given = w * (2.0 + x + run.run);
+    let taken = 0.5 * k * x * x + 6.0 * run.run;
+    assert!(close(given, taken, 1e-9), "{given} {taken}");
+    // a lower slip runs further
+    assert!(shock::let_run(150.0, 2.0, r, 25.0, 4.0).unwrap().run > run.run);
+    // a slip under the piece's weight cannot stop it
+    let err = shock::let_run(150.0, 2.0, r, 25.0, 1.0).unwrap_err();
+    assert!(err.to_string().contains("run away"), "{err}");
+}

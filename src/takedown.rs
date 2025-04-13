@@ -32,6 +32,8 @@ pub struct Step {
     pub drop: f64,
     /// the rope in use, m
     pub rope: f64,
+    /// the height the tie comes to rest at, after the drop, the stretch and any run, m
+    pub lowest: f64,
     pub check: Check,
 }
 
@@ -66,12 +68,24 @@ impl Takedown {
         let drop = shock::drop(tie - self.point, self.slack);
         let mut setup = self.setup.clone();
         setup.length = rope;
-        let check = setup.check(piece.mass, drop)?;
+        let mut check = setup.check(piece.mass, drop)?;
+        // the tie falls to below the rigging point, then the rope stretches and runs
+        let after_drop = tie.min(self.point) - (tie - self.point).max(0.0) - self.slack;
+        let lowest = after_drop - check.catch.stretch - check.run;
+        // the piece hangs below its tie by half its length or more as it swings down
+        let hangs = piece.length() / 2.0;
+        if lowest - hangs < 0.0 {
+            check.problems.push(format!(
+                "the piece comes to rest {:.2} m below the ground; it will hit before the line stops it",
+                hangs - lowest
+            ));
+        }
         Ok(Step {
             piece: piece.clone(),
             tie,
             drop,
             rope,
+            lowest,
             check,
         })
     }
