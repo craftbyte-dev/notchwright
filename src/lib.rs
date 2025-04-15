@@ -21,6 +21,7 @@ pub mod rig;
 pub mod rope;
 pub mod shock;
 pub mod slings;
+pub mod spar;
 pub mod species;
 pub mod stem;
 pub mod takedown;

@@ -60,6 +60,9 @@ pub enum Error {
     /// a job file that cannot be read
     #[error("{0}")]
     Job(String),
+    /// a spar that cannot be checked
+    #[error("spar: {0}")]
+    Spar(String),
     /// output that could not be written
     #[error("writing: {0}")]
     Io(String),
