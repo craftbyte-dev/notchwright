@@ -29,6 +29,7 @@ fn a_takedown_with_pieces_too_heavy() {
         "carrying 3.4 kN at 10:1",
         "through a block at 90% at 12.00 m, 3 wraps on the device at 1.00 m",
         "the rigging point takes up to",
+        "the spar is stressed to 2% of what it may take at worst",
         "cut it to 3 kg or less; or let it fall no more than 2.40 m",
         "cut it to 67 kg or less; as it is, it is too heavy to catch on this rope even on a tight line",
     ] {

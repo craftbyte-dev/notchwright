@@ -29,7 +29,7 @@ use crate::rig::Setup;
 use crate::rope;
 use crate::species::{self, Moisture};
 use crate::stem::{Form, Profile};
-use crate::takedown::Takedown;
+use crate::takedown::{SparTree, Takedown};
 use crate::tree::{self, Tree};
 use crate::units::{self, Kind};
 use crate::zone::{Target, Zone};
@@ -137,6 +137,8 @@ pub struct RigIn {
     pub factor: Option<f64>,
     pub hand: Option<String>,
     pub let_run: Option<bool>,
+    pub reach: Option<String>,
+    pub rot: Option<f64>,
     pub cuts: Option<Vec<String>>,
     pub piece_length: Option<String>,
     pub down_to: Option<String>,
@@ -420,7 +422,17 @@ impl RigIn {
         let point = quantity("rig.point", &self.point, Kind::Length)?;
         let device = optional("rig.device", &self.device, Kind::Length, 1.0)?;
         let slack = optional("rig.slack", &self.slack, Kind::Length, 0.3)?;
-        let takedown = Takedown::new(setup, point, device, slack).map_err(|e| field("rig", e))?;
+        let mut takedown =
+            Takedown::new(setup, point, device, slack).map_err(|e| field("rig", e))?;
+        takedown.reach = optional("rig.reach", &self.reach, Kind::Length, 0.0)?;
+        if point < tree.stem.height {
+            takedown.spar = Some(SparTree {
+                stem: tree.stem.clone(),
+                species: tree.species,
+                rot: self.rot.unwrap_or(0.0),
+                factor: crate::spar::FACTOR,
+            });
+        }
         let pieces = match (&self.cuts, &self.piece_length) {
             (Some(cs), None) => {
                 let hs = cs

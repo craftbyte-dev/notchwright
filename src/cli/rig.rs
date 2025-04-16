@@ -61,6 +61,13 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         "the rigging point takes up to {}",
         kilonewtons(r.worst_point)
     );
+    if let Some(worst) = r.steps.iter().filter_map(|s| s.spar).reduce(f64::max) {
+        say!(
+            out,
+            "the spar is stressed to {:.0}% of what it may take at worst",
+            worst * 100.0
+        );
+    }
     for s in r.steps.iter().filter(|s| !s.ok) {
         say!(
             out,

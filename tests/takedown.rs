@@ -215,3 +215,51 @@ cuts = ["2.6 m"]
     );
     assert!(s.lowest > 0.0);
 }
+
+#[test]
+fn the_spar_below_the_rigging_point() {
+    let r = job::parse(ASH, "ash.toml").unwrap().rig.unwrap();
+    let straight = r.takedown.steps(&r.pieces).unwrap();
+    // hanging straight down the stem the legs pull down it, not across it
+    for s in &straight {
+        let sp = s.spar.unwrap();
+        assert!(
+            s.check.point.side.abs() < 1e-9 && sp.ratio() < 0.2,
+            "{}",
+            sp.ratio()
+        );
+    }
+    // pieces taken off a limb four metres out swing their leg over and bend the spar
+    let out = ASH.replace(r#"slack = "0.2 m""#, "slack = \"0.2 m\"\nreach = \"4 m\"");
+    let r = job::parse(&out, "ash.toml").unwrap().rig.unwrap();
+    let swung = r.takedown.steps(&r.pieces).unwrap();
+    for (a, b) in straight.iter().zip(&swung) {
+        assert!(b.check.point.side > 0.0);
+        assert!(b.spar.unwrap().ratio() > a.spar.unwrap().ratio());
+    }
+    // and rot in the stem makes it worse still
+    let rotten = out.replace(r#"reach = "4 m""#, "reach = \"4 m\"\nrot = 0.8");
+    let mut r = job::parse(&rotten, "ash.toml").unwrap().rig.unwrap();
+    let weak = r.takedown.steps(&r.pieces).unwrap();
+    for (a, b) in swung.iter().zip(&weak) {
+        assert!(b.spar.unwrap().ratio() > a.spar.unwrap().ratio());
+    }
+    // the worst of it, the 48 kg piece dropped from above the block, is under two thirds
+    // of what the rotten spar may take at a factor of three; at a factor of six it is over
+    let worst = weak
+        .iter()
+        .map(|s| s.spar.unwrap().ratio())
+        .fold(0.0, f64::max);
+    assert!(worst > 0.5 && worst < 1.0, "{worst}");
+    let says = |steps: &[notchwright::takedown::Step]| {
+        steps.iter().any(|s| {
+            s.check
+                .problems
+                .iter()
+                .any(|p| p.contains("the spar is stressed to"))
+        })
+    };
+    assert!(!says(&weak));
+    r.takedown.spar.as_mut().unwrap().factor = 6.0;
+    assert!(says(&r.takedown.steps(&r.pieces).unwrap()));
+}

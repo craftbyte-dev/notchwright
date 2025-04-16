@@ -10,6 +10,7 @@ use crate::error::{Error, Result};
 use crate::pieces::Piece;
 use crate::rig::{Check, Setup};
 use crate::shock;
+use crate::spar::{self, Spar};
 
 /// Where the rig is on the tree.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,6 +21,21 @@ pub struct Takedown {
     pub device: f64,
     /// the slack left in the line when a piece is cut, m
     pub slack: f64,
+    /// how far out from the stem the pieces hang, m, which swings the leg to them off
+    /// upright and bends the spar
+    pub reach: f64,
+    /// the stem as it stands, to check the spar below the rigging point, with the
+    /// fraction of its diameter rotted away
+    pub spar: Option<SparTree>,
+}
+
+/// The standing stem a takedown is rigged in.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SparTree {
+    pub stem: crate::stem::Profile,
+    pub species: &'static crate::species::Species,
+    pub rot: f64,
+    pub factor: f64,
 }
 
 /// One piece checked.
@@ -34,6 +50,8 @@ pub struct Step {
     pub rope: f64,
     /// the height the tie comes to rest at, after the drop, the stretch and any run, m
     pub lowest: f64,
+    /// the spar checked under the pull on the rigging point, when the stem is known
+    pub spar: Option<Spar>,
     pub check: Check,
 }
 
@@ -52,6 +70,8 @@ impl Takedown {
             point,
             device,
             slack,
+            reach: 0.0,
+            spar: None,
         })
     }
 
@@ -68,10 +88,38 @@ impl Takedown {
         let drop = shock::drop(tie - self.point, self.slack);
         let mut setup = self.setup.clone();
         setup.length = rope;
-        let mut check = setup.check(piece.mass, drop)?;
+        let first = setup.check(piece.mass, drop)?;
         // the tie falls to below the rigging point, then the rope stretches and runs
         let after_drop = tie.min(self.point) - (tie - self.point).max(0.0) - self.slack;
-        let lowest = after_drop - check.catch.stretch - check.run;
+        let lowest = after_drop - first.catch.stretch - first.run;
+        // a piece out from the stem pulls its leg off upright where it is caught
+        setup.load_angle = self
+            .reach
+            .atan2((self.point - lowest).max(0.5))
+            .to_degrees();
+        let mut check = setup.check(piece.mass, drop)?;
+        let spar = match &self.spar {
+            Some(t) => {
+                let sp = spar::check(
+                    &t.stem,
+                    t.species,
+                    self.point,
+                    check.point.side,
+                    check.point.down,
+                    t.rot,
+                    t.factor,
+                )?;
+                if sp.ratio() > 1.0 {
+                    check.problems.push(format!(
+                        "the spar is stressed to {:.0}% of what it may take at {:.1} m; rig lower or take the pieces closer in",
+                        sp.ratio() * 100.0,
+                        sp.height
+                    ));
+                }
+                Some(sp)
+            }
+            None => None,
+        };
         // the piece hangs below its tie by half its length or more as it swings down
         let hangs = piece.length() / 2.0;
         if lowest - hangs < 0.0 {
@@ -86,6 +134,7 @@ impl Takedown {
             drop,
             rope,
             lowest,
+            spar,
             check,
         })
     }

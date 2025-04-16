@@ -201,6 +201,8 @@ pub struct StepReport {
     pub factor: f64,
     pub point: f64,
     pub hold: f64,
+    /// the spar's stress over what it may take, when the stem is known
+    pub spar: Option<f64>,
     pub ok: bool,
     pub problems: Vec<String>,
     /// what to change, empty when the piece is within the rig
@@ -265,6 +267,7 @@ pub fn rig(job: &Job) -> Result<RigReport> {
             factor: st.check.catch.factor,
             point: st.check.point.force,
             hold: st.check.tensions.hold,
+            spar: st.spar.map(|s| s.ratio()),
             ok: st.check.ok(),
             problems: st.check.problems.clone(),
             advice: advice(s, st)?,
