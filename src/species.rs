@@ -182,7 +182,24 @@ pub enum Moisture {
     Content(f64),
 }
 
+/// The species whose wood splits up the stem under a strong forward lean when the back
+/// cut frees it too fast: the barber chair.
+const SPLITTERS: &[&str] = &[
+    "ash",
+    "english oak",
+    "red oak",
+    "sycamore",
+    "sugar maple",
+    "elm",
+    "eucalyptus",
+];
+
 impl Species {
+    /// Whether the wood is known to barber chair.
+    pub fn splits(&self) -> bool {
+        SPLITTERS.contains(&self.name)
+    }
+
     /// The oven dry mass of wood in a cubic metre of the standing tree, kg: the basic
     /// density, taken here as four fifths of the seasoned density, the wood shrinking by a
     /// tenth as it dries and the water at twelve per cent gone.

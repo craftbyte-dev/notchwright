@@ -143,3 +143,29 @@ fn a_side_lean_tapers_the_hinge() {
         r.out
     );
 }
+
+#[test]
+fn a_heavy_forward_lean_wants_a_bore_cut() {
+    let ash = OAK
+        .replace("english oak", "ash")
+        .replace(r#"lean = "3 deg""#, r#"lean = "6 deg""#)
+        .replace("lean_bearing = 100", "lean_bearing = 90");
+    let path = job_file("ash-forward.toml", &ash);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS, "{}", r.out);
+    assert!(
+        r.out
+            .contains("bore the back cut behind the hinge and leave a"),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("strap at the back to cut last"), "{}", r.out);
+    let json = run(&["fell", "--json", path.to_str().unwrap()]);
+    let v: serde_json::Value = serde_json::from_str(&json.out).unwrap();
+    assert!(v["strap"].as_f64().unwrap() > 0.0);
+    // the original oak, leaning a little, wants a straight back cut
+    let plain = job_file("oak-straight.toml", OAK);
+    let v: serde_json::Value =
+        serde_json::from_str(&run(&["fell", "--json", plain.to_str().unwrap()]).out).unwrap();
+    assert!(v["strap"].is_null());
+}

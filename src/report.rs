@@ -60,6 +60,9 @@ pub struct FellReport {
     pub in_the_way: Vec<String>,
     /// None when the notch cannot open far enough to tip it
     pub tipping: Option<TipReport>,
+    /// the strap to leave on a bore cut for a strong forward lean, m; None for a straight
+    /// back cut
+    pub strap: Option<f64>,
 }
 
 /// The felling plan of a job.
@@ -114,6 +117,15 @@ pub fn fell(job: &Job) -> Result<FellReport> {
             .map(|t| t.name.clone())
             .collect(),
         tipping,
+        strap: match crate::notch::back_cut(
+            p,
+            balance.forward,
+            balance.height,
+            job.tree.species.splits(),
+        ) {
+            crate::notch::BackCut::BoreAndStrap { strap } => Some(strap),
+            crate::notch::BackCut::Straight => None,
+        },
     })
 }
 

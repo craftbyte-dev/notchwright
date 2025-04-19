@@ -167,3 +167,34 @@ fn naming_the_kinds() {
         assert_eq!(Kind::parse(k.name()).unwrap(), k);
     }
 }
+
+#[test]
+fn the_back_cut_for_a_forward_lean() {
+    use notchwright::notch::{self, BackCut};
+    let p = Plan::new(Kind::OpenFace, 0.6, Rules::default()).unwrap();
+    let at = |deg: f64| 10.0 * deg.to_radians().tan();
+    // the weight 10 m up, three degrees forward
+    assert_eq!(notch::back_cut(&p, at(3.0), 10.0, false), BackCut::Straight);
+    // past ten degrees, bore and leave a strap a tenth of the diameter
+    assert_eq!(
+        notch::back_cut(&p, at(12.0), 10.0, false),
+        BackCut::BoreAndStrap { strap: 0.06 }
+    );
+    // wood that splits wants it from five degrees
+    assert_eq!(notch::back_cut(&p, at(7.0), 10.0, false), BackCut::Straight);
+    assert!(matches!(
+        notch::back_cut(&p, at(7.0), 10.0, true),
+        BackCut::BoreAndStrap { .. }
+    ));
+    // a back leaner never wants a strap
+    assert_eq!(notch::back_cut(&p, -0.5, 10.0, true), BackCut::Straight);
+}
+
+#[test]
+fn which_woods_split() {
+    use notchwright::species;
+    assert!(species::lookup("ash").unwrap().splits());
+    assert!(species::lookup("eucalyptus").unwrap().splits());
+    assert!(!species::lookup("scots pine").unwrap().splits());
+    assert!(!species::lookup("willow").unwrap().splits());
+}

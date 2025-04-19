@@ -207,3 +207,30 @@ impl Plan {
         out
     }
 }
+
+/// How the back cut is made.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BackCut {
+    /// in from behind straight towards the hinge
+    Straight,
+    /// the bar bored through behind the hinge and drawn back, leaving a strap of wood at
+    /// the back that holds the tree until it is cut last, from outside, standing clear;
+    /// the strap's width, m
+    BoreAndStrap { strap: f64 },
+}
+
+/// The back cut for a tree whose weight stands `forward` metres in front of the stump at
+/// `height` metres up, cut to a plan. Past ten degrees of forward lean, or five in wood
+/// that splits, a straight back cut frees the tree before the hinge is formed and it
+/// splits up the stem.
+pub fn back_cut(plan: &Plan, forward: f64, height: f64, splits: bool) -> BackCut {
+    let lean = forward.atan2(height.max(1e-9)).to_degrees();
+    let limit = if splits { 5.0 } else { 10.0 };
+    if lean > limit {
+        BackCut::BoreAndStrap {
+            strap: 0.1 * plan.diameter,
+        }
+    } else {
+        BackCut::Straight
+    }
+}

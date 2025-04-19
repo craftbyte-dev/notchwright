@@ -4,6 +4,7 @@
 use super::{FINDINGS, OK};
 use crate::error::{Error, Result};
 use crate::job::Job;
+use crate::notch;
 use crate::units::{self, metres, millimetres};
 use crate::wedge;
 use crate::zone;
@@ -140,6 +141,17 @@ fn tipping(out: &mut dyn Write, job: &Job) -> Result<usize> {
             out,
             "note: the weight is {} to the {lean} of the line; leave the hinge thicker on the {thick}",
             metres(b.side.abs())
+        );
+        found += 1;
+    }
+    if let notch::BackCut::BoreAndStrap { strap } =
+        notch::back_cut(p, b.forward, b.height, job.tree.species.splits())
+    {
+        say!(
+            out,
+            "note: the weight is {} forward; bore the back cut behind the hinge and leave a {} strap at the back to cut last, from the side",
+            metres(b.forward),
+            millimetres(strap)
         );
         found += 1;
     }
