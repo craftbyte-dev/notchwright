@@ -156,6 +156,24 @@ enum Command {
         #[arg(long, default_value_t = 0.2)]
         margin: f64,
     },
+    /// The sag and tension of a speedline with a piece on it
+    Speedline {
+        /// how far apart the anchors stand across the ground
+        #[arg(long)]
+        span: String,
+        /// how far the top anchor is above the bottom one
+        #[arg(long)]
+        fall: String,
+        /// the rope, by its short name
+        #[arg(long, default_value = "db16")]
+        rope: String,
+        /// the piece riding down it
+        #[arg(long)]
+        mass: String,
+        /// the tension the line is pulled to before the piece goes on
+        #[arg(long, default_value = "1kN")]
+        pretension: String,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -252,6 +270,13 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             efficiency,
         } => kit::pulley(out, &system, load.as_deref(), efficiency),
         Command::Sling { load, hitch, angle } => kit::sling(out, &load, &hitch, angle),
+        Command::Speedline {
+            span,
+            fall,
+            rope,
+            mass,
+            pretension,
+        } => kit::speedline(out, &span, &fall, &rope, &mass, &pretension),
         Command::Crane {
             chart,
             mass,

@@ -23,6 +23,7 @@ pub mod shock;
 pub mod slings;
 pub mod spar;
 pub mod species;
+pub mod speedline;
 pub mod stem;
 pub mod takedown;
 pub mod tree;

@@ -122,3 +122,62 @@ fn a_crane_pick() {
     assert_eq!(bad.code, cli::FAILED);
     assert!(bad.err.contains("crane: the chart rises"), "{}", bad.err);
 }
+
+#[test]
+fn a_speedline() {
+    let r = run(&[
+        "speedline",
+        "--span",
+        "30m",
+        "--fall",
+        "10m",
+        "--mass",
+        "60kg",
+    ]);
+    assert_eq!(r.code, cli::OK, "{}{}", r.out, r.err);
+    assert!(
+        r.out
+            .contains("31.62 m of 16 mm double braid polyester from 10.00 m up, 30.00 m across"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out.contains("60 kg at its worst, 50% of the way down:"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out.contains("within the rope's 11.4 kN at 5:1"),
+        "{}",
+        r.out
+    );
+    let heavy = run(&[
+        "speedline",
+        "--span",
+        "30m",
+        "--fall",
+        "10m",
+        "--mass",
+        "400kg",
+        "--pretension",
+        "5kN",
+        "--rope",
+        "db12",
+    ]);
+    assert_eq!(heavy.code, cli::FINDINGS, "{}", heavy.out);
+    assert!(
+        heavy.out.contains("over the rope's 6.4 kN at 5:1"),
+        "{}",
+        heavy.out
+    );
+    let bad = run(&[
+        "speedline",
+        "--span",
+        "0m",
+        "--fall",
+        "10m",
+        "--mass",
+        "60kg",
+    ]);
+    assert_eq!(bad.code, cli::FAILED);
+}

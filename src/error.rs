@@ -63,6 +63,9 @@ pub enum Error {
     /// a spar that cannot be checked
     #[error("spar: {0}")]
     Spar(String),
+    /// a speedline that cannot be strung
+    #[error("speedline: {0}")]
+    Speedline(String),
     /// output that could not be written
     #[error("writing: {0}")]
     Io(String),

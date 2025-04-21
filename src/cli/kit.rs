@@ -139,3 +139,49 @@ pub fn crane(out: &mut dyn Write, a: CraneArgs) -> Result<i32> {
         FINDINGS
     })
 }
+
+pub fn speedline(
+    out: &mut dyn Write,
+    span: &str,
+    fall: &str,
+    rope_id: &str,
+    mass: &str,
+    pretension: &str,
+) -> Result<i32> {
+    let line = crate::speedline::Line {
+        rope: crate::rope::lookup(rope_id)?,
+        span: units::parse(span, Kind::Length)?,
+        fall: units::parse(fall, Kind::Length)?,
+        pretension: units::parse(pretension, Kind::Force)?,
+    };
+    let m = units::parse(mass, Kind::Mass)?;
+    let w = line.worst(m)?;
+    say!(
+        out,
+        "{} of {} from {} up, {} across",
+        units::metres(line.chord()),
+        line.rope.name,
+        units::metres(line.fall),
+        units::metres(line.span)
+    );
+    say!(
+        out,
+        "{} at its worst, {:.0}% of the way down: {} of sag, {} in the line",
+        units::kilograms(m),
+        w.at * 100.0,
+        units::metres(w.sag),
+        kilonewtons(w.tension)
+    );
+    let wll = line.rope.wll(crate::rope::STATIC, 1.0)?;
+    if w.tension > wll {
+        say!(
+            out,
+            "over the rope's {} at 5:1; slacken it or send lighter pieces",
+            kilonewtons(wll)
+        );
+        Ok(FINDINGS)
+    } else {
+        say!(out, "within the rope's {} at 5:1", kilonewtons(wll));
+        Ok(OK)
+    }
+}
