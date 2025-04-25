@@ -25,6 +25,7 @@ pub mod spar;
 pub mod species;
 pub mod speedline;
 pub mod stem;
+pub mod svg;
 pub mod takedown;
 pub mod tree;
 pub mod units;

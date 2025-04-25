@@ -174,6 +174,17 @@ enum Command {
         #[arg(long, default_value = "1kN")]
         pretension: String,
     },
+    /// The takedown drawn in elevation as SVG
+    Draw {
+        /// the job file
+        job: std::path::PathBuf,
+        /// write to this file rather than the terminal
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+        /// the drawing's width in pixels
+        #[arg(long, default_value_t = 600.0)]
+        width: f64,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -262,6 +273,22 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 return Ok(if r.failures == 0 { OK } else { FINDINGS });
             }
             rig::run(out, &job)
+        }
+        Command::Draw { job, output, width } => {
+            let job = crate::job::read(&job)?;
+            if width.is_nan() || width < 50.0 {
+                return Err(Error::Job(format!("a drawing {width} pixels wide")));
+            }
+            let svg = crate::svg::takedown(&job).render(width);
+            match output {
+                Some(path) => {
+                    std::fs::write(&path, svg)
+                        .map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
+                    say!(out, "wrote {}", path.display());
+                }
+                None => write!(out, "{svg}").map_err(|e| Error::Io(e.to_string()))?,
+            }
+            Ok(OK)
         }
         Command::Ropes => tables::ropes(out),
         Command::Pulley {

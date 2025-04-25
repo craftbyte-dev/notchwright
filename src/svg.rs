@@ -1,0 +1,198 @@
+//! Drawings as SVG: the tree in elevation with its cuts and rigging, for the job sheet.
+//!
+//! The drawing is in metres, the y axis turned up the way a tree grows, and scaled to a
+//! width in pixels when it is written out.
+
+use std::fmt::Write;
+
+/// A drawing being built.
+#[derive(Debug, Clone)]
+pub struct Drawing {
+    title: String,
+    shapes: Vec<String>,
+    // the extent drawn so far, in metres
+    min: (f64, f64),
+    max: (f64, f64),
+}
+
+/// Escapes text for an SVG element.
+pub fn escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+impl Drawing {
+    pub fn new(title: &str) -> Drawing {
+        Drawing {
+            title: title.to_string(),
+            shapes: Vec::new(),
+            min: (f64::INFINITY, f64::INFINITY),
+            max: (f64::NEG_INFINITY, f64::NEG_INFINITY),
+        }
+    }
+
+    fn grow(&mut self, x: f64, y: f64) {
+        self.min = (self.min.0.min(x), self.min.1.min(y));
+        self.max = (self.max.0.max(x), self.max.1.max(y));
+    }
+
+    /// A line through points, in metres.
+    pub fn line(&mut self, points: &[(f64, f64)], class: &str) {
+        for &(x, y) in points {
+            self.grow(x, y);
+        }
+        let pts: Vec<String> = points
+            .iter()
+            .map(|(x, y)| format!("{x:.3},{:.3}", -y))
+            .collect();
+        self.shapes.push(format!(
+            "<polyline class=\"{class}\" points=\"{}\"/>",
+            pts.join(" ")
+        ));
+    }
+
+    /// A closed outline.
+    pub fn polygon(&mut self, points: &[(f64, f64)], class: &str) {
+        for &(x, y) in points {
+            self.grow(x, y);
+        }
+        let pts: Vec<String> = points
+            .iter()
+            .map(|(x, y)| format!("{x:.3},{:.3}", -y))
+            .collect();
+        self.shapes.push(format!(
+            "<polygon class=\"{class}\" points=\"{}\"/>",
+            pts.join(" ")
+        ));
+    }
+
+    /// A circle at a point, its radius in metres.
+    pub fn circle(&mut self, at: (f64, f64), r: f64, class: &str) {
+        self.grow(at.0 - r, at.1 - r);
+        self.grow(at.0 + r, at.1 + r);
+        self.shapes.push(format!(
+            "<circle class=\"{class}\" cx=\"{:.3}\" cy=\"{:.3}\" r=\"{r:.3}\"/>",
+            at.0, -at.1
+        ));
+    }
+
+    /// An ellipse about a centre.
+    pub fn ellipse(&mut self, at: (f64, f64), rx: f64, ry: f64, class: &str) {
+        self.grow(at.0 - rx, at.1 - ry);
+        self.grow(at.0 + rx, at.1 + ry);
+        self.shapes.push(format!(
+            "<ellipse class=\"{class}\" cx=\"{:.3}\" cy=\"{:.3}\" rx=\"{rx:.3}\" ry=\"{ry:.3}\"/>",
+            at.0, -at.1
+        ));
+    }
+
+    /// A label with its left end at a point.
+    pub fn text(&mut self, at: (f64, f64), text: &str) {
+        self.grow(at.0, at.1);
+        self.shapes.push(format!(
+            "<text x=\"{:.3}\" y=\"{:.3}\">{}</text>",
+            at.0,
+            -at.1,
+            escape(text)
+        ));
+    }
+
+    /// How many shapes the drawing holds.
+    pub fn len(&self) -> usize {
+        self.shapes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.shapes.is_empty()
+    }
+
+    /// The drawing as an SVG document `width` pixels wide, with a margin round it.
+    pub fn render(&self, width: f64) -> String {
+        let (w, h) = if self.is_empty() {
+            (1.0, 1.0)
+        } else {
+            (self.max.0 - self.min.0, self.max.1 - self.min.1)
+        };
+        let margin = 0.08 * w.max(h).max(1.0);
+        let (x0, y0) = if self.is_empty() {
+            (0.0, -1.0)
+        } else {
+            (self.min.0 - margin, -self.max.1 - margin)
+        };
+        let (vw, vh) = (w + 2.0 * margin, h + 2.0 * margin);
+        let height = width * vh / vw;
+        let mut out = String::new();
+        let _ = writeln!(
+            out,
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width:.0}\" height=\"{height:.0}\" viewBox=\"{x0:.3} {y0:.3} {vw:.3} {vh:.3}\">"
+        );
+        let _ = writeln!(out, "<title>{}</title>", escape(&self.title));
+        let font = vh / 45.0;
+        let stroke = vh / 600.0;
+        let _ = writeln!(
+            out,
+            "<style>polyline,polygon,circle,ellipse{{fill:none;stroke:#333;stroke-width:{stroke:.4}}} .stem{{fill:#d9c3a0}} .crown{{fill:#cfe3c4;stroke:#7a9a6a}} .cut{{stroke:#b22}} .rope{{stroke:#1a5fb4;stroke-dasharray:{d:.3}}} .ground{{stroke:#666}} .point{{fill:#1a5fb4}} text{{font:{font:.3}px sans-serif;fill:#222}}</style>",
+            d = 4.0 * stroke
+        );
+        for s in &self.shapes {
+            let _ = writeln!(out, "{s}");
+        }
+        out.push_str("</svg>\n");
+        out
+    }
+}
+
+/// The takedown of a job drawn in elevation: the stem to scale, the crown, the ground,
+/// each cut with its piece's weight, and the rigging point with the lowering line.
+pub fn takedown(job: &crate::job::Job) -> Drawing {
+    let t = &job.tree;
+    let mut d = Drawing::new(&job.name);
+    let h = t.stem.height;
+    let steps = 60;
+    let side = |sign: f64| -> Vec<(f64, f64)> {
+        (0..=steps)
+            .map(|i| {
+                let z = h * i as f64 / steps as f64;
+                (sign * t.stem.diameter(z) / 2.0, z)
+            })
+            .collect()
+    };
+    let crown_mid = (t.crown_base + h) / 2.0;
+    let spread = (h - t.crown_base) / 3.0 + t.stem.diameter(t.crown_base);
+    d.ellipse((0.0, crown_mid), spread, (h - t.crown_base) / 2.0, "crown");
+    let mut outline = side(-1.0);
+    outline.extend(side(1.0).into_iter().rev());
+    d.polygon(&outline, "stem");
+    let ground = h / 3.0;
+    d.line(&[(-ground, 0.0), (ground, 0.0)], "ground");
+    if let Some(rig) = &job.rig {
+        for p in &rig.pieces {
+            let half = t.stem.diameter(p.from) / 2.0 + 0.3;
+            d.line(&[(-half, p.from), (half, p.from)], "cut");
+            d.text(
+                (half + 0.3, (p.from + p.to) / 2.0),
+                &format!("{:.0} kg", p.mass),
+            );
+        }
+        let td = &rig.takedown;
+        let x = t.stem.diameter(td.point) / 2.0;
+        d.circle((x, td.point), 0.25, "point");
+        if let Some(top) = rig.pieces.first() {
+            let tie_x = -t.stem.diameter(top.centre) / 2.0;
+            d.line(
+                &[(x, td.device), (x, td.point), (tie_x, top.centre)],
+                "rope",
+            );
+        }
+        d.text((x + 0.5, td.point), "rigging point");
+    }
+    if let Some(f) = &job.fell {
+        d.text(
+            (-ground, -h / 30.0),
+            &format!("felled towards {:03.0}", f.bearing),
+        );
+    }
+    d
+}

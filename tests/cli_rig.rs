@@ -90,3 +90,49 @@ fn a_job_with_no_rig() {
     assert_eq!(r.code, cli::FAILED);
     assert!(r.err.contains("has no [rig] section"), "{}", r.err);
 }
+
+#[test]
+fn drawing_the_takedown() {
+    let path = job_file("ash-draw.toml", ASH);
+    let r = run(&["draw", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    assert!(
+        r.out.starts_with("<svg") && r.out.matches("class=\"cut\"").count() == 4,
+        "{}",
+        r.out
+    );
+    let file = path.with_extension("svg");
+    let w = run(&[
+        "draw",
+        path.to_str().unwrap(),
+        "-o",
+        file.to_str().unwrap(),
+        "--width",
+        "300",
+    ]);
+    assert_eq!(w.code, cli::OK, "{}", w.err);
+    assert!(w.out.starts_with("wrote "), "{}", w.out);
+    assert!(std::fs::read_to_string(&file)
+        .unwrap()
+        .contains("width=\"300\""));
+    assert_eq!(
+        run(&["draw", path.to_str().unwrap(), "--width", "10"]).code,
+        cli::FAILED
+    );
+    let nowhere = path
+        .parent()
+        .unwrap()
+        .join("no")
+        .join("such")
+        .join("place.svg");
+    assert_eq!(
+        run(&[
+            "draw",
+            path.to_str().unwrap(),
+            "-o",
+            nowhere.to_str().unwrap()
+        ])
+        .code,
+        cli::FAILED
+    );
+}
