@@ -184,6 +184,9 @@ enum Command {
         /// the drawing's width in pixels
         #[arg(long, default_value_t = 600.0)]
         width: f64,
+        /// draw the felling notch at the stump instead
+        #[arg(long)]
+        notch: bool,
     },
     /// The species known, with their weights and strengths
     Species {
@@ -274,12 +277,25 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             }
             rig::run(out, &job)
         }
-        Command::Draw { job, output, width } => {
+        Command::Draw {
+            job,
+            output,
+            width,
+            notch,
+        } => {
             let job = crate::job::read(&job)?;
             if width.is_nan() || width < 50.0 {
                 return Err(Error::Job(format!("a drawing {width} pixels wide")));
             }
-            let svg = crate::svg::takedown(&job).render(width);
+            let drawing = if notch {
+                let fell = job.fell.as_ref().ok_or_else(|| {
+                    Error::Job(format!("{}: the job has no [fell] section", job.name))
+                })?;
+                crate::svg::notch(&fell.plan)
+            } else {
+                crate::svg::takedown(&job)
+            };
+            let svg = drawing.render(width);
             match output {
                 Some(path) => {
                     std::fs::write(&path, svg)

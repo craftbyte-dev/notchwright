@@ -169,3 +169,22 @@ fn a_heavy_forward_lean_wants_a_bore_cut() {
         serde_json::from_str(&run(&["fell", "--json", plain.to_str().unwrap()]).out).unwrap();
     assert!(v["strap"].is_null());
 }
+
+#[test]
+fn drawing_the_notch() {
+    let path = job_file("oak-notch.toml", OAK);
+    let r = run(&["draw", "--notch", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    assert!(
+        r.out.contains("<title>open face notch</title>"),
+        "{}",
+        r.out
+    );
+    let bare = job_file(
+        "ash-nonotch.toml",
+        "[tree]\nspecies = \"ash\"\ndbh = \"300 mm\"\nheight = \"12 m\"\n",
+    );
+    let r = run(&["draw", "--notch", bare.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FAILED);
+    assert!(r.err.contains("no [fell] section"), "{}", r.err);
+}

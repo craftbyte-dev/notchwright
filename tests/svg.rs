@@ -69,3 +69,29 @@ cuts = ["15.5 m", "13 m", "10.5 m"]
     assert!(!out.contains("class=\"cut\"") && !out.contains("rigging point"));
     assert!(out.contains("class=\"ground\""));
 }
+
+#[test]
+fn drawing_a_notch() {
+    use notchwright::notch::{Kind, Plan, Rules};
+    let open = Plan::new(Kind::OpenFace, 0.6, Rules::default()).unwrap();
+    let out = svg::notch(&open).render(400.0);
+    assert!(out.contains("<title>open face notch</title>"), "{out}");
+    assert!(
+        out.contains("notch 150 mm deep, closing at 80 deg"),
+        "{out}"
+    );
+    assert!(
+        out.contains("hinge 60 mm") && out.contains("level with the apex"),
+        "{out}"
+    );
+    // the face cuts and the back cut
+    assert_eq!(out.matches("class=\"cut\"").count(), 2);
+    let conv = Plan::new(Kind::Conventional, 0.5, Rules::default()).unwrap();
+    let out = svg::notch(&conv).render(400.0);
+    assert!(out.contains("back cut 50 mm above the apex"), "{out}");
+    // the apex of the notch sits a notch depth in from the face
+    assert!(
+        out.contains(&format!("{:.3},-0.000", 0.25 - 0.125)),
+        "{out}"
+    );
+}

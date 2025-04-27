@@ -196,3 +196,56 @@ pub fn takedown(job: &crate::job::Job) -> Drawing {
     }
     d
 }
+
+/// The notch drawn side on, at the stump: the fall is to the right. The stem's outline
+/// with the notch taken out of its face, the back cut coming in from the left at its step,
+/// and the hinge between them, with their sizes.
+pub fn notch(plan: &crate::notch::Plan) -> Drawing {
+    let p = plan;
+    let r = p.diameter / 2.0;
+    let mut d = Drawing::new(&format!("{} notch", p.kind.name()));
+    let apex = r - p.depth;
+    let top = p.depth * p.top.to_radians().tan();
+    let bottom = p.depth * p.bottom.to_radians().tan();
+    let (low, high) = (-0.5 * p.diameter - bottom, 0.6 * p.diameter + top);
+    // the stem with the notch's wedge taken out of the face
+    d.polygon(
+        &[
+            (-r, low),
+            (r, low),
+            (r, -bottom),
+            (apex, 0.0),
+            (r, top),
+            (r, high),
+            (-r, high),
+        ],
+        "stem",
+    );
+    d.line(&[(r, top), (apex, 0.0), (r, -bottom)], "cut");
+    let hinge_back = apex - p.hinge;
+    d.line(&[(-r, p.step), (hinge_back, p.step)], "cut");
+    d.line(&[(hinge_back, p.step.min(0.0)), (apex, 0.0)], "rope");
+    let size = |v: f64| format!("{:.0} mm", v * 1000.0);
+    d.text(
+        (apex, top + 0.05 * p.diameter),
+        &format!(
+            "notch {} deep, closing at {:.0} deg",
+            size(p.depth),
+            p.closes_at()
+        ),
+    );
+    d.text(
+        (hinge_back, -0.12 * p.diameter),
+        &format!("hinge {}", size(p.hinge)),
+    );
+    if p.step > 0.0 {
+        d.text(
+            (-r, p.step + 0.05 * p.diameter),
+            &format!("back cut {} above the apex", size(p.step)),
+        );
+    } else {
+        d.text((-r, 0.05 * p.diameter), "back cut level with the apex");
+    }
+    d.text((r + 0.05 * p.diameter, 0.0), "fall");
+    d
+}
