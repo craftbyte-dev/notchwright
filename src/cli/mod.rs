@@ -14,6 +14,7 @@ macro_rules! say {
     };
 }
 
+mod check;
 mod fell;
 mod kit;
 mod rig;
@@ -188,6 +189,14 @@ enum Command {
         #[arg(long)]
         notch: bool,
     },
+    /// Read job files and say what in them wants looking at
+    Check {
+        /// the job files
+        jobs: Vec<std::path::PathBuf>,
+        /// say nothing of the jobs that are in order
+        #[arg(long)]
+        quiet: bool,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -306,6 +315,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             }
             Ok(OK)
         }
+        Command::Check { jobs, quiet } => check::run(out, &jobs, quiet),
         Command::Ropes => tables::ropes(out),
         Command::Pulley {
             system,
