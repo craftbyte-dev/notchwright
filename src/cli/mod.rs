@@ -18,6 +18,7 @@ mod check;
 mod fell;
 mod kit;
 mod rig;
+mod sheet;
 mod tables;
 mod weigh;
 
@@ -197,6 +198,14 @@ enum Command {
         #[arg(long)]
         quiet: bool,
     },
+    /// The whole job as a Markdown sheet
+    Report {
+        /// the job file
+        job: std::path::PathBuf,
+        /// write to this file rather than the terminal
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -316,6 +325,9 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             Ok(OK)
         }
         Command::Check { jobs, quiet } => check::run(out, &jobs, quiet),
+        Command::Report { job, output } => {
+            sheet::run(out, &crate::job::read(&job)?, output.as_deref())
+        }
         Command::Ropes => tables::ropes(out),
         Command::Pulley {
             system,
