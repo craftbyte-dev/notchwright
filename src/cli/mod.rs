@@ -17,6 +17,7 @@ macro_rules! say {
 mod check;
 mod fell;
 mod kit;
+mod new;
 mod rig;
 mod sheet;
 mod tables;
@@ -206,6 +207,28 @@ enum Command {
         #[arg(short, long)]
         output: Option<std::path::PathBuf>,
     },
+    /// Start a job file from what is known of the tree
+    New {
+        /// what to call the job
+        #[arg(long, default_value = "New job")]
+        name: String,
+        #[arg(long)]
+        species: String,
+        /// the diameter at breast height
+        #[arg(long)]
+        dbh: String,
+        #[arg(long)]
+        height: String,
+        /// the bearing to fell it on, for a [fell] section
+        #[arg(long)]
+        bearing: Option<f64>,
+        /// the height of a rigging point, for a [rig] section
+        #[arg(long)]
+        rig: Option<String>,
+        /// write to this file, which must not be there already
+        #[arg(short, long)]
+        output: Option<std::path::PathBuf>,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -325,6 +348,26 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             Ok(OK)
         }
         Command::Check { jobs, quiet } => check::run(out, &jobs, quiet),
+        Command::New {
+            name,
+            species,
+            dbh,
+            height,
+            bearing,
+            rig,
+            output,
+        } => new::run(
+            out,
+            new::NewArgs {
+                name: &name,
+                species: &species,
+                dbh: &dbh,
+                height: &height,
+                bearing,
+                rig: rig.as_deref(),
+            },
+            output.as_deref(),
+        ),
         Command::Report { job, output } => {
             sheet::run(out, &crate::job::read(&job)?, output.as_deref())
         }
