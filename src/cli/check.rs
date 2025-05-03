@@ -31,6 +31,16 @@ pub fn findings(j: &job::Job) -> Result<Vec<String>> {
             ));
         }
     }
+    if j.crane.is_some() {
+        for p in report::picks(j)? {
+            if p.grade != "routine" {
+                out.push(format!(
+                    "the crane pick of {:.1} to {:.1} m is {}",
+                    p.piece.from, p.piece.to, p.grade
+                ));
+            }
+        }
+    }
     Ok(out)
 }
 

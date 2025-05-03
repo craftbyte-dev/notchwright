@@ -347,3 +347,43 @@ pub fn rig_rows(r: &RigReport) -> Vec<Vec<String>> {
     }
     rows
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PickReport {
+    pub piece: PieceReport,
+    /// the pick with its margin and rigging, tonnes
+    pub tonnes: f64,
+    /// the pick as a percentage of the chart where it is picked and where it is landed
+    pub picked: Option<f64>,
+    pub landed: Option<f64>,
+    pub grade: &'static str,
+}
+
+/// Every piece of a job's crane plan graded against the chart.
+pub fn picks(job: &Job) -> Result<Vec<PickReport>> {
+    let c = job
+        .crane
+        .as_ref()
+        .ok_or_else(|| Error::Job(format!("{}: the job has no [crane] section", job.name)))?;
+    let mut out = Vec::new();
+    for p in &c.pieces {
+        let at = crate::crane::pick(&c.chart, p.mass, c.rigging, c.margin, c.radius)?;
+        let land = c
+            .land
+            .map(|l| crate::crane::pick(&c.chart, p.mass, c.rigging, c.margin, l))
+            .transpose()?;
+        let grade = land.map(|l| l.grade.max(at.grade)).unwrap_or(at.grade);
+        out.push(PickReport {
+            piece: PieceReport::from(p),
+            tonnes: at.tonnes,
+            picked: at.percent,
+            landed: land.and_then(|l| l.percent),
+            grade: match grade {
+                crate::crane::Grade::Routine => "routine",
+                crate::crane::Grade::Critical => "critical",
+                crate::crane::Grade::Refused => "refused",
+            },
+        });
+    }
+    Ok(out)
+}

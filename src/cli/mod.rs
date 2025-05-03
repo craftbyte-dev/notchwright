@@ -229,6 +229,11 @@ enum Command {
         #[arg(short, long)]
         output: Option<std::path::PathBuf>,
     },
+    /// Each piece of a job's crane plan graded against the chart
+    Picks {
+        /// the job file
+        job: std::path::PathBuf,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -348,6 +353,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             Ok(OK)
         }
         Command::Check { jobs, quiet } => check::run(out, &jobs, quiet),
+        Command::Picks { job } => kit::picks(out, &crate::job::read(&job)?),
         Command::New {
             name,
             species,

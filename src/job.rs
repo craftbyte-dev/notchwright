@@ -43,6 +43,33 @@ pub struct File {
     pub tree: TreeIn,
     pub fell: Option<FellIn>,
     pub rig: Option<RigIn>,
+    pub crane: Option<CraneIn>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CraneIn {
+    /// radius:tonnes pairs, such as "3:12, 6:7.5, 10:4"
+    pub chart: String,
+    /// where the pieces are picked from the tree, and landed
+    pub radius: String,
+    pub land: Option<String>,
+    pub rigging: Option<String>,
+    pub margin: Option<f64>,
+    /// heights to cut at, when the job has no rig to take them from
+    pub cuts: Option<Vec<String>>,
+}
+
+/// A crane pick plan as read.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Crane {
+    pub chart: crate::crane::Chart,
+    pub radius: f64,
+    pub land: Option<f64>,
+    /// kg under the hook
+    pub rigging: f64,
+    pub margin: f64,
+    pub pieces: Vec<Piece>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -172,6 +199,7 @@ pub struct Job {
     pub tree: Tree,
     pub fell: Option<Fell>,
     pub rig: Option<Rig>,
+    pub crane: Option<Crane>,
 }
 
 fn field(name: &str, e: Error) -> Error {
@@ -460,6 +488,41 @@ impl RigIn {
     }
 }
 
+impl CraneIn {
+    fn read(&self, tree: &Tree, rig: Option<&Rig>) -> Result<Crane> {
+        let chart = crate::crane::Chart::parse(&self.chart).map_err(|e| field("crane.chart", e))?;
+        let pieces = match (&self.cuts, rig) {
+            (Some(cs), _) => {
+                let hs = cs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| quantity(&format!("crane.cuts[{i}]"), c, Kind::Length))
+                    .collect::<Result<Vec<_>>>()?;
+                pieces::cut(&tree.stem, tree.species, tree.moisture, &hs)
+                    .map_err(|e| field("crane.cuts", e))?
+            }
+            (None, Some(r)) => r.pieces.clone(),
+            (None, None) => {
+                return Err(Error::Job(
+                    "crane: give the cuts, or a [rig] to take them from".into(),
+                ))
+            }
+        };
+        Ok(Crane {
+            chart,
+            radius: quantity("crane.radius", &self.radius, Kind::Length)?,
+            land: self
+                .land
+                .as_ref()
+                .map(|l| quantity("crane.land", l, Kind::Length))
+                .transpose()?,
+            rigging: optional("crane.rigging", &self.rigging, Kind::Mass, 150.0)?,
+            margin: self.margin.unwrap_or(0.2),
+            pieces,
+        })
+    }
+}
+
 /// Reads a job from its text, naming the file in any error.
 pub fn parse(text: &str, file: &str) -> Result<Job> {
     let f: File =
@@ -467,11 +530,17 @@ pub fn parse(text: &str, file: &str) -> Result<Job> {
     let tree = f.tree.read()?;
     let fell = f.fell.as_ref().map(|fl| fl.read(&tree)).transpose()?;
     let rig = f.rig.as_ref().map(|r| r.read(&tree)).transpose()?;
+    let crane = f
+        .crane
+        .as_ref()
+        .map(|c| c.read(&tree, rig.as_ref()))
+        .transpose()?;
     Ok(Job {
         name: f.name.unwrap_or_else(|| file.to_string()),
         tree,
         fell,
         rig,
+        crane,
     })
 }
 

@@ -185,3 +185,46 @@ pub fn speedline(
         Ok(OK)
     }
 }
+
+pub fn picks(out: &mut dyn Write, job: &crate::job::Job) -> Result<i32> {
+    let picks = crate::report::picks(job)?;
+    let pct = |p: Option<f64>| {
+        p.map(|v| format!("{v:.0}%"))
+            .unwrap_or_else(|| "beyond".into())
+    };
+    say!(out, "{}", job.name);
+    say!(
+        out,
+        "{:>11} {:>8} {:>8} {:>8} {:>8}  ",
+        "piece m",
+        "mass",
+        "pick t",
+        "picked",
+        "landed"
+    );
+    for p in &picks {
+        say!(
+            out,
+            "{:>5.1}-{:<5.1} {:>8} {:>8.2} {:>8} {:>8}  {}",
+            p.piece.from,
+            p.piece.to,
+            units::kilograms(p.piece.mass),
+            p.tonnes,
+            pct(p.picked),
+            if p.landed.is_some() || job.crane.as_ref().is_some_and(|c| c.land.is_some()) {
+                pct(p.landed)
+            } else {
+                "-".into()
+            },
+            p.grade
+        );
+    }
+    let bad = picks.iter().filter(|p| p.grade != "routine").count();
+    if bad == 0 {
+        say!(out, "every pick is routine");
+        Ok(OK)
+    } else {
+        say!(out, "{bad} of {} picks are not routine", picks.len());
+        Ok(FINDINGS)
+    }
+}
