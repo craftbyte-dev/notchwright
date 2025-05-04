@@ -234,6 +234,18 @@ enum Command {
         /// the job file
         job: std::path::PathBuf,
     },
+    /// The longest pieces the rig takes, cut from the top down
+    Plan {
+        /// the job file
+        job: std::path::PathBuf,
+        #[arg(long, default_value = "0.5m")]
+        shortest: String,
+        #[arg(long, default_value = "3m")]
+        longest: String,
+        /// how far down to take it, two metres above the device if left out
+        #[arg(long)]
+        down_to: Option<String>,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -354,6 +366,18 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         }
         Command::Check { jobs, quiet } => check::run(out, &jobs, quiet),
         Command::Picks { job } => kit::picks(out, &crate::job::read(&job)?),
+        Command::Plan {
+            job,
+            shortest,
+            longest,
+            down_to,
+        } => rig::plan(
+            out,
+            &crate::job::read(&job)?,
+            &shortest,
+            &longest,
+            down_to.as_deref(),
+        ),
         Command::New {
             name,
             species,

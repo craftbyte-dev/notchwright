@@ -263,3 +263,42 @@ fn the_spar_below_the_rigging_point() {
     r.takedown.spar.as_mut().unwrap().factor = 6.0;
     assert!(says(&r.takedown.steps(&r.pieces).unwrap()));
 }
+
+#[test]
+fn planning_the_cuts() {
+    let j = job::parse(ASH, "ash.toml").unwrap();
+    let mut r = j.rig.clone().unwrap();
+    r.takedown.setup.factor = 5.0;
+    let t = &j.tree;
+    let plan = takedown::plan(&r.takedown, &t.stem, t.species, t.moisture, 0.5, 3.0, 8.0).unwrap();
+    // every planned piece is within the rig and the plan runs top down
+    assert!(!plan.steps.is_empty());
+    assert!(plan.steps.iter().all(|s| s.check.ok()));
+    assert!(plan.cuts.windows(2).all(|w| w[0] > w[1]));
+    // pieces the rig takes at their longest are as long as allowed, the rest shorter
+    for s in &plan.steps {
+        assert!(s.piece.length() <= 3.0 + 1e-9 && s.piece.length() >= 0.5 - 1e-9);
+    }
+    match plan.stuck {
+        None => assert!((plan.cuts.last().unwrap() - 8.0).abs() < 1e-9),
+        Some(h) => assert!(h > 8.0),
+    }
+    // a weaker rig takes shorter pieces, so needs more of them, or gets stuck sooner
+    let mut weak = r.clone();
+    weak.takedown.setup.factor = 10.0;
+    let weaker = takedown::plan(
+        &weak.takedown,
+        &t.stem,
+        t.species,
+        t.moisture,
+        0.5,
+        3.0,
+        8.0,
+    )
+    .unwrap();
+    assert!(
+        weaker.steps.len() > plan.steps.len()
+            || weaker.stuck.unwrap_or(0.0) > plan.stuck.unwrap_or(0.0)
+    );
+    assert!(takedown::plan(&r.takedown, &t.stem, t.species, t.moisture, 2.0, 1.0, 8.0).is_err());
+}

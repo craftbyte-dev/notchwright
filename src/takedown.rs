@@ -157,3 +157,68 @@ pub fn worst_point(steps: &[Step]) -> f64 {
         .map(|s| s.check.point.force)
         .fold(0.0, f64::max)
 }
+
+/// Plans the cuts: from the top down, each piece as long as the rig will take, up to
+/// `longest` metres and no shorter than `shortest`, down to a height. Where even the
+/// shortest piece is too much the plan stops there and says so.
+pub fn plan(
+    td: &Takedown,
+    stem: &crate::stem::Profile,
+    species: &crate::species::Species,
+    moisture: crate::species::Moisture,
+    shortest: f64,
+    longest: f64,
+    down_to: f64,
+) -> Result<Plan> {
+    if shortest.is_nan() || shortest <= 0.0 || longest.is_nan() || longest < shortest {
+        return Err(Error::Rig(format!(
+            "pieces from {shortest} to {longest} m long"
+        )));
+    }
+    let mut top = stem.height;
+    let mut cuts = Vec::new();
+    let mut steps = Vec::new();
+    const STEP: f64 = 0.1;
+    while top - down_to > 1e-9 {
+        let mut length = longest.min(top - down_to);
+        let mut found = None;
+        while length >= shortest.min(top - down_to) - 1e-9 {
+            let p = crate::pieces::piece(stem, species, moisture, top - length, top);
+            let s = td.step(&p)?;
+            if s.check.ok() {
+                found = Some(s);
+                break;
+            }
+            length -= STEP;
+        }
+        match found {
+            Some(s) => {
+                top = s.piece.from;
+                cuts.push(top);
+                steps.push(s);
+            }
+            None => {
+                return Ok(Plan {
+                    cuts,
+                    steps,
+                    stuck: Some(top),
+                })
+            }
+        }
+    }
+    Ok(Plan {
+        cuts,
+        steps,
+        stuck: None,
+    })
+}
+
+/// A planned takedown.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Plan {
+    /// the heights to cut at, from the top down
+    pub cuts: Vec<f64>,
+    pub steps: Vec<Step>,
+    /// the height below which no piece of the shortest length is within the rig
+    pub stuck: Option<f64>,
+}

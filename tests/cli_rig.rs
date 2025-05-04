@@ -136,3 +136,40 @@ fn drawing_the_takedown() {
         cli::FAILED
     );
 }
+
+#[test]
+fn planning_the_cuts() {
+    let strong = ASH.replace(
+        r#"knots = ["running bowline"]"#,
+        "knots = [\"eye splice\"]\nfactor = 5",
+    );
+    let path = job_file("ash-plan.toml", &strong);
+    let r = run(&["plan", path.to_str().unwrap(), "--down-to", "9m"]);
+    assert!(
+        r.code == cli::OK || r.code == cli::FINDINGS,
+        "{}{}",
+        r.out,
+        r.err
+    );
+    let line = r
+        .out
+        .lines()
+        .find(|l| l.starts_with("cuts = ["))
+        .expect("a cuts line");
+    // the line pastes straight back into the job
+    let pasted = strong.replace(r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#, line);
+    let j = notchwright::job::parse(&pasted, "ash.toml").unwrap();
+    let steps = notchwright::report::rig(&j).unwrap().steps;
+    let planned = r.out.lines().filter(|l| l.contains(" peak ")).count();
+    assert_eq!(steps.len(), planned);
+    assert!(
+        steps.iter().all(|s| s.ok),
+        "{:?}",
+        steps.iter().map(|s| &s.problems).collect::<Vec<_>>()
+    );
+    let bare = job_file(
+        "ash-noplan.toml",
+        "[tree]\nspecies = \"ash\"\ndbh = \"300 mm\"\nheight = \"12 m\"\n",
+    );
+    assert_eq!(run(&["plan", bare.to_str().unwrap()]).code, cli::FAILED);
+}

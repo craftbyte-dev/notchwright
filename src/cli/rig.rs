@@ -85,3 +85,62 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         Ok(FINDINGS)
     }
 }
+
+/// `notchwright plan job.toml`: the longest pieces the rig takes, from the top down.
+pub fn plan(
+    out: &mut dyn Write,
+    job: &Job,
+    shortest: &str,
+    longest: &str,
+    down_to: Option<&str>,
+) -> Result<i32> {
+    use crate::units::{self, Kind};
+    let rig = job
+        .rig
+        .as_ref()
+        .ok_or_else(|| Error::Job(format!("{}: the job has no [rig] section", job.name)))?;
+    let td = &rig.takedown;
+    let shortest = units::parse(shortest, Kind::Length)?;
+    let longest = units::parse(longest, Kind::Length)?;
+    let down_to = match down_to {
+        Some(d) => units::parse(d, Kind::Length)?,
+        None => td.device + 2.0,
+    };
+    let t = &job.tree;
+    let p = crate::takedown::plan(
+        td, &t.stem, t.species, t.moisture, shortest, longest, down_to,
+    )?;
+    say!(
+        out,
+        "{}: pieces of {} to {} down to {}",
+        job.name,
+        metres(shortest),
+        metres(longest),
+        metres(down_to)
+    );
+    for s in &p.steps {
+        say!(
+            out,
+            "{:>5.1}-{:<5.1} {:>4.1} m {:>8} peak {}",
+            s.piece.from,
+            s.piece.to,
+            s.piece.length(),
+            kilograms(s.piece.mass),
+            kilonewtons(s.check.catch.peak)
+        );
+    }
+    let list: Vec<String> = p.cuts.iter().map(|c| format!("\"{c:.1} m\"")).collect();
+    say!(out, "cuts = [{}]", list.join(", "));
+    match p.stuck {
+        Some(h) => {
+            say!(
+                out,
+                "below {} even a {} piece is more than the rig takes; fell or crane the rest",
+                metres(h),
+                metres(shortest)
+            );
+            Ok(FINDINGS)
+        }
+        None => Ok(OK),
+    }
+}
