@@ -302,3 +302,30 @@ fn planning_the_cuts() {
     );
     assert!(takedown::plan(&r.takedown, &t.stem, t.species, t.moisture, 2.0, 1.0, 8.0).is_err());
 }
+
+#[test]
+fn tying_at_the_butt() {
+    let balance = job::parse(ASH, "ash.toml").unwrap().rig.unwrap();
+    let butt = ASH.replace(r#"slack = "0.2 m""#, "slack = \"0.2 m\"\ntie = \"butt\"");
+    let r = job::parse(&butt, "ash.toml").unwrap().rig.unwrap();
+    assert_eq!(
+        r.takedown.tie,
+        notchwright::takedown::Tie::Butt { above: 0.3 }
+    );
+    let a = balance.takedown.steps(&balance.pieces).unwrap();
+    let b = r.takedown.steps(&r.pieces).unwrap();
+    // tied low on the piece it falls less from above the block, and is caught softer
+    assert!((b[0].tie - (r.pieces[0].from + 0.3)).abs() < 1e-12);
+    assert!(b[0].drop < a[0].drop && b[0].check.catch.peak < a[0].check.catch.peak);
+    let custom = butt.replace("tie = \"butt\"", "tie = \"butt\"\ntie_above = \"0.5 m\"");
+    let c = job::parse(&custom, "ash.toml").unwrap().rig.unwrap();
+    assert_eq!(
+        c.takedown.tie,
+        notchwright::takedown::Tie::Butt { above: 0.5 }
+    );
+    let bad = ASH.replace(r#"slack = "0.2 m""#, "slack = \"0.2 m\"\ntie = \"tip\"");
+    assert!(job::parse(&bad, "ash.toml")
+        .unwrap_err()
+        .to_string()
+        .contains("rig.tie"));
+}

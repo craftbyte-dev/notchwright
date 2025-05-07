@@ -132,3 +132,20 @@ fn the_text_and_the_json_agree() {
     }
     assert!(text.contains(v["redirect"].as_str().unwrap()), "{text}");
 }
+
+#[test]
+fn the_tie_is_reported() {
+    let butt = OAK.replace(
+        r#"point = "14 m""#,
+        "point = \"14 m\"\ntie = \"butt\"\ntie_above = \"400 mm\"",
+    );
+    let path = job_file("oak-json-tie.toml", &butt);
+    let (_, v) = json(&["rig", "--json", path.to_str().unwrap()]);
+    assert_eq!(v["tie"], "400 mm above the butt");
+    let text = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        text.out.contains("each piece tied 400 mm above the butt"),
+        "{}",
+        text.out
+    );
+}

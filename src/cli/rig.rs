@@ -26,6 +26,7 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         r.wraps,
         metres(r.device)
     );
+    say!(out, "each piece tied {}", r.tie);
     say!(out, "");
     say!(
         out,

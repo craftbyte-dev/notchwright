@@ -32,7 +32,7 @@ pub fn text(a: &NewArgs) -> String {
     }
     if let Some(point) = a.rig {
         t.push_str(&format!(
-            "\n[rig]\nrope = \"db16\"\nknots = [\"running bowline\"]\npoint = {}\npiece_length = \"2 m\"\n",
+            "\n[rig]\nrope = \"db16\"\nknots = [\"running bowline\"]\npoint = {}\npiece_length = \"2 m\"\n# tie = \"butt\"\n# let_run = true\n",
             quote(point)
         ));
     }

@@ -24,9 +24,31 @@ pub struct Takedown {
     /// how far out from the stem the pieces hang, m, which swings the leg to them off
     /// upright and bends the spar
     pub reach: f64,
+    /// where on each piece the line is tied
+    pub tie: Tie,
     /// the stem as it stands, to check the spar below the rigging point, with the
     /// fraction of its diameter rotted away
     pub spar: Option<SparTree>,
+}
+
+/// Where a piece is tied.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Tie {
+    /// at its centre of gravity, so it comes down level
+    Balance,
+    /// a little above the cut at its butt, so it falls least and comes down tip first;
+    /// the distance above the cut, m
+    Butt { above: f64 },
+}
+
+impl Tie {
+    /// The height of the tie on a piece as it stands.
+    pub fn height(&self, piece: &Piece) -> f64 {
+        match *self {
+            Tie::Balance => piece.centre,
+            Tie::Butt { above } => (piece.from + above.max(0.0)).min(piece.to),
+        }
+    }
 }
 
 /// The standing stem a takedown is rigged in.
@@ -71,6 +93,7 @@ impl Takedown {
             device,
             slack,
             reach: 0.0,
+            tie: Tie::Balance,
             spar: None,
         })
     }
@@ -83,7 +106,7 @@ impl Takedown {
                 piece.from, piece.to
             )));
         }
-        let tie = piece.centre;
+        let tie = self.tie.height(piece);
         let rope = (self.point - self.device) + (tie - self.point).abs();
         let drop = shock::drop(tie - self.point, self.slack);
         let mut setup = self.setup.clone();
@@ -120,8 +143,12 @@ impl Takedown {
             }
             None => None,
         };
-        // the piece hangs below its tie by half its length or more as it swings down
-        let hangs = piece.length() / 2.0;
+        // the piece hangs below its tie as it swings down: by half its length tied at its
+        // balance, by the rest of it tied near its butt and turned tip down
+        let hangs = match self.tie {
+            Tie::Balance => piece.length() / 2.0,
+            Tie::Butt { .. } => piece.to - tie,
+        };
         if lowest - hangs < 0.0 {
             check.problems.push(format!(
                 "the piece comes to rest {:.2} m below the ground; it will hit before the line stops it",

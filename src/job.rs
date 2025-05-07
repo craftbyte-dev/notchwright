@@ -29,7 +29,7 @@ use crate::rig::Setup;
 use crate::rope;
 use crate::species::{self, Moisture};
 use crate::stem::{Form, Profile};
-use crate::takedown::{SparTree, Takedown};
+use crate::takedown::{SparTree, Takedown, Tie};
 use crate::tree::{self, Tree};
 use crate::units::{self, Kind};
 use crate::zone::{Target, Zone};
@@ -166,6 +166,9 @@ pub struct RigIn {
     pub let_run: Option<bool>,
     pub reach: Option<String>,
     pub rot: Option<f64>,
+    /// "balance" or "butt"
+    pub tie: Option<String>,
+    pub tie_above: Option<String>,
     pub cuts: Option<Vec<String>>,
     pub piece_length: Option<String>,
     pub down_to: Option<String>,
@@ -453,6 +456,14 @@ impl RigIn {
         let mut takedown =
             Takedown::new(setup, point, device, slack).map_err(|e| field("rig", e))?;
         takedown.reach = optional("rig.reach", &self.reach, Kind::Length, 0.0)?;
+        takedown.tie = match self.tie.as_deref().map(|t| t.trim().to_lowercase()) {
+            None => Tie::Balance,
+            Some(t) if t == "balance" => Tie::Balance,
+            Some(t) if t == "butt" => Tie::Butt {
+                above: optional("rig.tie_above", &self.tie_above, Kind::Length, 0.3)?,
+            },
+            Some(t) => return Err(Error::Job(format!("rig.tie: {t:?} is not balance or butt"))),
+        };
         if point < tree.stem.height {
             takedown.spar = Some(SparTree {
                 stem: tree.stem.clone(),

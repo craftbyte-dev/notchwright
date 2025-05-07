@@ -8,7 +8,7 @@ use crate::job::Job;
 use crate::pieces::{self, Piece};
 use crate::rig::Setup;
 use crate::takedown::Step;
-use crate::units::{kilograms, metres};
+use crate::units::{kilograms, metres, millimetres};
 use crate::wedge;
 use serde::Serialize;
 
@@ -231,6 +231,8 @@ pub struct RigReport {
     pub factor: f64,
     pub redirect: String,
     pub wraps: f64,
+    /// where each piece is tied, in words
+    pub tie: String,
     pub point: f64,
     pub device: f64,
     pub steps: Vec<StepReport>,
@@ -298,6 +300,12 @@ pub fn rig(job: &Job) -> Result<RigReport> {
         factor: s.factor,
         redirect,
         wraps: s.device.wraps,
+        tie: match td.tie {
+            crate::takedown::Tie::Balance => "at its balance".into(),
+            crate::takedown::Tie::Butt { above } => {
+                format!("{} above the butt", millimetres(above))
+            }
+        },
         point: td.point,
         device: td.device,
         worst_point: crate::takedown::worst_point(&steps),
