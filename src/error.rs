@@ -63,6 +63,9 @@ pub enum Error {
     /// a spar that cannot be checked
     #[error("spar: {0}")]
     Spar(String),
+    /// a limb that cannot be cut
+    #[error("limb: {0}")]
+    Limb(String),
     /// a speedline that cannot be strung
     #[error("speedline: {0}")]
     Speedline(String),
