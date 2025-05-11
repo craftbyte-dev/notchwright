@@ -43,7 +43,7 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
     for s in &r.steps {
         say!(
             out,
-            "{:>5.1}-{:<5.1} {:>7} {:>6.2} {:>6.2} {:>8} {:>6.1} {:>8} {:>6.2}{}",
+            "{:>5.1}-{:<5.1} {:>7} {:>6.2} {:>6.2} {:>8} {:>6.1} {:>8} {:>6.2}{}{}",
             s.piece.from,
             s.piece.to,
             kilograms(s.piece.mass),
@@ -53,7 +53,12 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
             s.factor,
             kilonewtons(s.point),
             s.hold,
-            if s.ok { "" } else { "  !" }
+            if s.ok { "" } else { "  !" },
+            if s.label == "stem" {
+                String::new()
+            } else {
+                format!("  [{}, {} out]", s.label, metres(s.reach))
+            }
         );
     }
     say!(out, "");

@@ -23,6 +23,7 @@ use crate::error::{Error, Result};
 use crate::friction::{self, Device, Redirect};
 use crate::height::Sighting;
 use crate::knots::{self, Rigged};
+use crate::limbs::{Limb, LimbPiece};
 use crate::notch::{self, Plan, Rules};
 use crate::pieces::{self, Piece};
 use crate::rig::Setup;
@@ -172,6 +173,18 @@ pub struct RigIn {
     pub cuts: Option<Vec<String>>,
     pub piece_length: Option<String>,
     pub down_to: Option<String>,
+    pub limbs: Option<Vec<LimbIn>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LimbIn {
+    pub name: String,
+    pub height: String,
+    pub diameter: String,
+    pub length: String,
+    pub rise: Option<String>,
+    pub piece_length: Option<String>,
 }
 
 /// The rigging as read and checked: the rig and the pieces it is to lower.
@@ -179,6 +192,8 @@ pub struct RigIn {
 pub struct Rig {
     pub takedown: Takedown,
     pub pieces: Vec<Piece>,
+    /// the limbs' pieces, taken off before the stem, each tip first
+    pub limbs: Vec<LimbPiece>,
 }
 
 /// The felling as read and checked.
@@ -495,7 +510,27 @@ impl RigIn {
             }
             (None, None) => return Err(Error::Job("rig: give the cuts or a piece_length".into())),
         };
-        Ok(Rig { takedown, pieces })
+        let mut limbs = Vec::new();
+        for (i, l) in self.limbs.iter().flatten().enumerate() {
+            let at = |f: &str| format!("rig.limbs[{i}].{f}");
+            let limb = Limb {
+                name: l.name.clone(),
+                height: quantity(&at("height"), &l.height, Kind::Length)?,
+                diameter: quantity(&at("diameter"), &l.diameter, Kind::Length)?,
+                length: quantity(&at("length"), &l.length, Kind::Length)?,
+                rise: optional(&at("rise"), &l.rise, Kind::Angle, 0.0)?,
+            };
+            let length = optional(&at("piece_length"), &l.piece_length, Kind::Length, 1.5)?;
+            limbs.extend(
+                limb.cut(tree.species, tree.moisture, length)
+                    .map_err(|e| field(&format!("rig.limbs[{i}]"), e))?,
+            );
+        }
+        Ok(Rig {
+            takedown,
+            pieces,
+            limbs,
+        })
     }
 }
 

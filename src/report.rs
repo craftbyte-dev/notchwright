@@ -205,7 +205,11 @@ pub fn json<T: Serialize>(report: &T) -> Result<String> {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct StepReport {
+    /// "stem", or the name of the limb the piece is off
+    pub label: String,
     pub piece: PieceReport,
+    /// how far out from the stem it hangs, m
+    pub reach: f64,
     pub tie: f64,
     pub drop: f64,
     pub rope: f64,
@@ -269,10 +273,19 @@ pub fn rig(job: &Job) -> Result<RigReport> {
         .ok_or_else(|| Error::Job(format!("{}: the job has no [rig] section", job.name)))?;
     let td = &r.takedown;
     let s = &td.setup;
-    let steps = td.steps(&r.pieces)?;
+    let mut labelled = Vec::new();
+    for l in &r.limbs {
+        labelled.push((l.limb.clone(), l.reach, td.step_out(&l.piece, l.reach)?));
+    }
+    for p in &r.pieces {
+        labelled.push(("stem".to_string(), td.reach, td.step(p)?));
+    }
+    let steps: Vec<Step> = labelled.iter().map(|(_, _, s)| s.clone()).collect();
     let mut reports = Vec::with_capacity(steps.len());
-    for st in &steps {
+    for (label, reach, st) in &labelled {
         reports.push(StepReport {
+            label: label.clone(),
+            reach: *reach,
             piece: PieceReport::from(&st.piece),
             tie: st.tie,
             drop: st.drop,
@@ -332,7 +345,7 @@ pub fn csv(rows: &[Vec<String>]) -> String {
 pub fn rig_rows(r: &RigReport) -> Vec<Vec<String>> {
     let mut rows = vec![[
         "from m", "to m", "mass kg", "tie m", "drop m", "rope m", "peak kN", "times", "point kN",
-        "hold kN", "ok", "problems",
+        "hold kN", "ok", "problems", "piece of",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -351,6 +364,7 @@ pub fn rig_rows(r: &RigReport) -> Vec<Vec<String>> {
             format!("{:.3}", s.hold),
             s.ok.to_string(),
             s.problems.join("; "),
+            s.label.clone(),
         ]);
     }
     rows

@@ -174,3 +174,42 @@ fn planning_the_cuts() {
     );
     assert_eq!(run(&["plan", bare.to_str().unwrap()]).code, cli::FAILED);
 }
+
+#[test]
+fn limbs_come_off_first() {
+    let limbed = ASH.replace(
+        r#"cuts = ["15.5 m", "13 m", "10.5 m", "8 m"]"#,
+        "cuts = [\"15.5 m\", \"13 m\"]\nlimbs = [{ name = \"road limb\", height = \"10 m\", diameter = \"200 mm\", length = \"5 m\", rise = \"20 deg\", piece_length = \"1.5 m\" }]",
+    );
+    let path = job_file("ash-limbs.toml", &limbed);
+    let j = notchwright::job::read(&path).unwrap();
+    let r = notchwright::report::rig(&j).unwrap();
+    let limb_steps: Vec<_> = r.steps.iter().filter(|s| s.label == "road limb").collect();
+    // 5 m in pieces of 1.5 from the tip: four, then the stem's two
+    assert_eq!(limb_steps.len(), 4);
+    assert_eq!(r.steps.len(), 6);
+    assert!(r.steps[..4].iter().all(|s| s.label == "road limb"));
+    assert!(r.steps[4..]
+        .iter()
+        .all(|s| s.label == "stem" && s.reach == 0.0));
+    // a limb piece hangs out from the stem and pulls the rigging point sideways
+    assert!(limb_steps.iter().all(|s| s.reach > 0.0));
+    let text = run(&["rig", path.to_str().unwrap()]);
+    assert!(text.out.contains("[road limb, "), "{}", text.out);
+    let csv = run(&["rig", "--csv", path.to_str().unwrap()]);
+    assert!(
+        csv.out.lines().next().unwrap().ends_with(",piece of"),
+        "{}",
+        csv.out
+    );
+    assert!(
+        csv.out.lines().nth(1).unwrap().ends_with(",road limb"),
+        "{}",
+        csv.out
+    );
+    let bad = limbed.replace(r#"diameter = "200 mm""#, r#"diameter = "0 mm""#);
+    let err = notchwright::job::parse(&bad, "ash.toml")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("rig.limbs[0]: limb: road limb"), "{err}");
+}

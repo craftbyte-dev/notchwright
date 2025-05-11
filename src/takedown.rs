@@ -98,8 +98,13 @@ impl Takedown {
         })
     }
 
-    /// Checks one piece.
+    /// Checks one piece of stem, hanging the takedown's reach out from it.
     pub fn step(&self, piece: &Piece) -> Result<Step> {
+        self.step_out(piece, self.reach)
+    }
+
+    /// Checks one piece hanging a reach out from the stem, as a piece of limb does.
+    pub fn step_out(&self, piece: &Piece, reach: f64) -> Result<Step> {
         if piece.to <= self.device {
             return Err(Error::Rig(format!(
                 "a piece from {} m to {} m lies below the lowering device",
@@ -116,10 +121,7 @@ impl Takedown {
         let after_drop = tie.min(self.point) - (tie - self.point).max(0.0) - self.slack;
         let lowest = after_drop - first.catch.stretch - first.run;
         // a piece out from the stem pulls its leg off upright where it is caught
-        setup.load_angle = self
-            .reach
-            .atan2((self.point - lowest).max(0.5))
-            .to_degrees();
+        setup.load_angle = reach.atan2((self.point - lowest).max(0.5)).to_degrees();
         let mut check = setup.check(piece.mass, drop)?;
         let spar = match &self.spar {
             Some(t) => {
