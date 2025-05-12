@@ -329,3 +329,37 @@ fn tying_at_the_butt() {
         .to_string()
         .contains("rig.tie"));
 }
+
+#[test]
+fn moving_the_rigging_point_down() {
+    let tall = ASH.replace(
+        r#"point = "12 m""#,
+        "point = \"16 m\"\nlower_points = [\"11 m\"]",
+    );
+    let r = job::parse(&tall, "ash.toml").unwrap().rig.unwrap();
+    let steps = r.takedown.steps(&r.pieces).unwrap();
+    // the top two pieces hang below 16 m; the two below 11 m are lowered from there
+    let points: Vec<f64> = steps.iter().map(|s| s.point).collect();
+    assert_eq!(points, vec![16.0, 16.0, 16.0, 11.0], "{points:?}");
+    // so the lowest piece hangs below its block, falling only the slack
+    assert_eq!(steps[3].drop, 0.2);
+    // a piece above every point is lowered from the top one
+    let top = notchwright::pieces::piece(
+        &r.takedown.spar.as_ref().unwrap().stem,
+        notchwright::species::lookup("ash").unwrap(),
+        notchwright::species::Moisture::Green,
+        17.0,
+        18.0,
+    );
+    assert_eq!(r.takedown.point_for(&top), 16.0);
+    for bad in ["[\"20 m\"]", "[\"0.5 m\"]"] {
+        let t = ASH.replace(
+            r#"point = "12 m""#,
+            &format!("point = \"16 m\"\nlower_points = {bad}"),
+        );
+        assert!(job::parse(&t, "ash.toml")
+            .unwrap_err()
+            .to_string()
+            .contains("rig.lower_points[0]"));
+    }
+}

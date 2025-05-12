@@ -213,6 +213,8 @@ pub struct StepReport {
     pub tie: f64,
     pub drop: f64,
     pub rope: f64,
+    /// the rigging point it is lowered from
+    pub point_height: f64,
     pub peak: f64,
     pub factor: f64,
     pub point: f64,
@@ -238,6 +240,8 @@ pub struct RigReport {
     /// where each piece is tied, in words
     pub tie: String,
     pub point: f64,
+    /// the lower points moved down to, highest first
+    pub lower: Vec<f64>,
     pub device: f64,
     pub steps: Vec<StepReport>,
     pub worst_point: f64,
@@ -290,6 +294,7 @@ pub fn rig(job: &Job) -> Result<RigReport> {
             tie: st.tie,
             drop: st.drop,
             rope: st.rope,
+            point_height: st.point,
             peak: st.check.catch.peak,
             factor: st.check.catch.factor,
             point: st.check.point.force,
@@ -320,6 +325,11 @@ pub fn rig(job: &Job) -> Result<RigReport> {
             }
         },
         point: td.point,
+        lower: {
+            let mut l = td.lower.clone();
+            l.sort_by(|a, b| b.total_cmp(a));
+            l
+        },
         device: td.device,
         worst_point: crate::takedown::worst_point(&steps),
         failures: crate::takedown::failures(&steps).len(),
@@ -345,7 +355,7 @@ pub fn csv(rows: &[Vec<String>]) -> String {
 pub fn rig_rows(r: &RigReport) -> Vec<Vec<String>> {
     let mut rows = vec![[
         "from m", "to m", "mass kg", "tie m", "drop m", "rope m", "peak kN", "times", "point kN",
-        "hold kN", "ok", "problems", "piece of",
+        "hold kN", "ok", "problems", "piece of", "point m",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -365,6 +375,7 @@ pub fn rig_rows(r: &RigReport) -> Vec<Vec<String>> {
             s.ok.to_string(),
             s.problems.join("; "),
             s.label.clone(),
+            format!("{:.2}", s.point_height),
         ]);
     }
     rows

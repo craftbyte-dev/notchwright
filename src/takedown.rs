@@ -19,6 +19,8 @@ pub struct Takedown {
     /// the height of the rigging point and of the lowering device, m
     pub point: f64,
     pub device: f64,
+    /// lower rigging points to move down to as the stem comes down, m
+    pub lower: Vec<f64>,
     /// the slack left in the line when a piece is cut, m
     pub slack: f64,
     /// how far out from the stem the pieces hang, m, which swings the leg to them off
@@ -70,6 +72,8 @@ pub struct Step {
     pub drop: f64,
     /// the rope in use, m
     pub rope: f64,
+    /// the rigging point it is lowered from, m
+    pub point: f64,
     /// the height the tie comes to rest at, after the drop, the stretch and any run, m
     pub lowest: f64,
     /// the spar checked under the pull on the rigging point, when the stem is known
@@ -94,8 +98,21 @@ impl Takedown {
             slack,
             reach: 0.0,
             tie: Tie::Balance,
+            lower: Vec::new(),
             spar: None,
         })
+    }
+
+    /// The rigging point a piece is lowered from: the lowest at or above its top, so it
+    /// hangs below the block; the highest when none is.
+    pub fn point_for(&self, piece: &Piece) -> f64 {
+        std::iter::once(self.point)
+            .chain(self.lower.iter().copied())
+            .filter(|&p| p >= piece.to - 1e-9)
+            .fold(None, |best: Option<f64>, p| {
+                Some(best.map_or(p, |b| b.min(p)))
+            })
+            .unwrap_or(self.point)
     }
 
     /// Checks one piece of stem, hanging the takedown's reach out from it.
@@ -112,23 +129,24 @@ impl Takedown {
             )));
         }
         let tie = self.tie.height(piece);
-        let rope = (self.point - self.device) + (tie - self.point).abs();
-        let drop = shock::drop(tie - self.point, self.slack);
+        let point = self.point_for(piece);
+        let rope = (point - self.device) + (tie - point).abs();
+        let drop = shock::drop(tie - point, self.slack);
         let mut setup = self.setup.clone();
         setup.length = rope;
         let first = setup.check(piece.mass, drop)?;
         // the tie falls to below the rigging point, then the rope stretches and runs
-        let after_drop = tie.min(self.point) - (tie - self.point).max(0.0) - self.slack;
+        let after_drop = tie.min(point) - (tie - point).max(0.0) - self.slack;
         let lowest = after_drop - first.catch.stretch - first.run;
         // a piece out from the stem pulls its leg off upright where it is caught
-        setup.load_angle = reach.atan2((self.point - lowest).max(0.5)).to_degrees();
+        setup.load_angle = reach.atan2((point - lowest).max(0.5)).to_degrees();
         let mut check = setup.check(piece.mass, drop)?;
         let spar = match &self.spar {
             Some(t) => {
                 let sp = spar::check(
                     &t.stem,
                     t.species,
-                    self.point,
+                    point,
                     check.point.side,
                     check.point.down,
                     t.rot,
@@ -162,6 +180,7 @@ impl Takedown {
             tie,
             drop,
             rope,
+            point,
             lowest,
             spar,
             check,

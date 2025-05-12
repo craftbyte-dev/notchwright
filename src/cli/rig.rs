@@ -26,6 +26,14 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         r.wraps,
         metres(r.device)
     );
+    if !r.lower.is_empty() {
+        let ps: Vec<String> = r.lower.iter().map(|&p| metres(p)).collect();
+        say!(
+            out,
+            "moving the block down to {} as the stem comes down",
+            ps.join(" then ")
+        );
+    }
     say!(out, "each piece tied {}", r.tie);
     say!(out, "");
     say!(

@@ -174,6 +174,8 @@ pub struct RigIn {
     pub piece_length: Option<String>,
     pub down_to: Option<String>,
     pub limbs: Option<Vec<LimbIn>>,
+    /// lower rigging points to move down to as the stem comes down
+    pub lower_points: Option<Vec<String>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -471,6 +473,15 @@ impl RigIn {
         let mut takedown =
             Takedown::new(setup, point, device, slack).map_err(|e| field("rig", e))?;
         takedown.reach = optional("rig.reach", &self.reach, Kind::Length, 0.0)?;
+        for (i, p) in self.lower_points.iter().flatten().enumerate() {
+            let h = quantity(&format!("rig.lower_points[{i}]"), p, Kind::Length)?;
+            if h <= device || h >= point {
+                return Err(Error::Job(format!(
+                    "rig.lower_points[{i}]: a point at {h} m is not between the device at {device} m and the top point at {point} m"
+                )));
+            }
+            takedown.lower.push(h);
+        }
         takedown.tie = match self.tie.as_deref().map(|t| t.trim().to_lowercase()) {
             None => Tie::Balance,
             Some(t) if t == "balance" => Tie::Balance,

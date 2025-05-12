@@ -198,12 +198,12 @@ fn limbs_come_off_first() {
     assert!(text.out.contains("[road limb, "), "{}", text.out);
     let csv = run(&["rig", "--csv", path.to_str().unwrap()]);
     assert!(
-        csv.out.lines().next().unwrap().ends_with(",piece of"),
+        csv.out.lines().next().unwrap().contains(",piece of,"),
         "{}",
         csv.out
     );
     assert!(
-        csv.out.lines().nth(1).unwrap().ends_with(",road limb"),
+        csv.out.lines().nth(1).unwrap().contains(",road limb,"),
         "{}",
         csv.out
     );
@@ -212,4 +212,32 @@ fn limbs_come_off_first() {
         .unwrap_err()
         .to_string();
     assert!(err.contains("rig.limbs[0]: limb: road limb"), "{err}");
+}
+
+#[test]
+fn re_rigging_is_shown() {
+    let text = ASH.replace(
+        r#"point = "12 m""#,
+        "point = \"16 m\"\nlower_points = [\"9 m\", \"12 m\"]",
+    );
+    let path = job_file("ash-rerig.toml", &text);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        r.out
+            .contains("moving the block down to 12.00 m then 9.00 m"),
+        "{}",
+        r.out
+    );
+    let csv = run(&["rig", "--csv", path.to_str().unwrap()]);
+    let last: Vec<&str> = csv
+        .out
+        .lines()
+        .map(|l| l.rsplit(',').next().unwrap())
+        .collect();
+    assert_eq!(
+        last,
+        ["point m", "16.00", "16.00", "16.00", "12.00"],
+        "{}",
+        csv.out
+    );
 }
