@@ -90,3 +90,35 @@ fn broken_files_are_named() {
     assert!(r.out.contains("missing.toml: missing.toml"), "{}", r.out);
     assert_eq!(run(&["check"]).code, cli::FAILED);
 }
+
+#[test]
+fn checking_as_json() {
+    let clear = job_file("json-clear.toml", CLEAR);
+    let shed = job_file("json-shed.toml", SHED);
+    let bad = job_file("json-bad.toml", "[tree]\nspecies = 7\n");
+    let r = run(&[
+        "check",
+        "--json",
+        clear.to_str().unwrap(),
+        shed.to_str().unwrap(),
+        bad.to_str().unwrap(),
+    ]);
+    assert_eq!(r.code, cli::FAILED);
+    let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    let all = v.as_array().unwrap();
+    assert_eq!(all.len(), 3);
+    assert_eq!(all[0]["name"], "Birch by the gate");
+    assert_eq!(all[0]["notes"], serde_json::json!([]));
+    assert_eq!(all[1]["notes"][0], "shed is in the way of the fall");
+    assert!(
+        all[2]["error"]
+            .as_str()
+            .unwrap()
+            .contains("json-bad.toml:2:11:"),
+        "{}",
+        all[2]["error"]
+    );
+    assert!(all[2]["name"].is_null());
+    let ok = run(&["check", "--json", clear.to_str().unwrap()]);
+    assert_eq!(ok.code, cli::OK);
+}

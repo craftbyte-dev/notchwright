@@ -198,6 +198,9 @@ enum Command {
         /// say nothing of the jobs that are in order
         #[arg(long)]
         quiet: bool,
+        /// write what was found as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// The whole job as a Markdown sheet
     Report {
@@ -364,7 +367,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             }
             Ok(OK)
         }
-        Command::Check { jobs, quiet } => check::run(out, &jobs, quiet),
+        Command::Check { jobs, quiet, json } => check::run(out, &jobs, quiet, json),
         Command::Picks { job } => kit::picks(out, &crate::job::read(&job)?),
         Command::Plan {
             job,

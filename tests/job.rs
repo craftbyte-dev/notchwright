@@ -160,3 +160,31 @@ fn reading_from_disk() {
     assert!(missing.contains("none.toml"), "{missing}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn syntax_errors_give_the_line_and_column() {
+    let text = "name = \"x\"\n[tree]\nspecies = \"ash\"\ndbh = 400 mm\n";
+    let err = job::parse(text, "ash.toml").unwrap_err().to_string();
+    assert!(err.starts_with("ash.toml:4:"), "{err}");
+    let unknown =
+        "[tree]\nspecies = \"ash\"\ndbh = \"400 mm\"\nheight = \"15 m\"\ncolour = \"green\"\n";
+    let err = job::parse(unknown, "ash.toml").unwrap_err().to_string();
+    assert!(
+        err.starts_with("ash.toml:5:1:") && err.contains("unknown field `colour`"),
+        "{err}"
+    );
+    let wrong = "[tree]\nspecies = 7\n";
+    let err = job::parse(wrong, "a.toml").unwrap_err().to_string();
+    assert!(err.starts_with("a.toml:2:11:"), "{err}");
+}
+
+#[test]
+fn positions_count_characters_not_bytes() {
+    assert_eq!(job::position("ab\ncd", 0), (1, 1));
+    assert_eq!(job::position("ab\ncd", 4), (2, 2));
+    // a two byte letter counts as one column, and an offset inside it falls back to it
+    assert_eq!(job::position("é=1\nx", 2), (1, 2));
+    assert_eq!(job::position("é=1\nx", 3), (1, 3));
+    assert_eq!(job::position("é=1\nx", 1), (1, 1));
+    assert_eq!(job::position("ab", 99), (1, 3));
+}

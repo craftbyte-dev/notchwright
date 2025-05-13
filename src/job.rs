@@ -580,10 +580,45 @@ impl CraneIn {
     }
 }
 
+/// The line and column, both from one, of a byte offset into a text.
+pub fn position(text: &str, offset: usize) -> (usize, usize) {
+    let before = &text[..text.floor_char_boundary_compat(offset)];
+    let line = before.matches('\n').count() + 1;
+    let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
+    (line, column)
+}
+
+trait FloorBoundary {
+    fn floor_char_boundary_compat(&self, i: usize) -> usize;
+}
+
+impl FloorBoundary for str {
+    /// The nearest char boundary at or before a byte offset, as str::floor_char_boundary
+    /// will be once it is stable.
+    fn floor_char_boundary_compat(&self, i: usize) -> usize {
+        let mut i = i.min(self.len());
+        while !self.is_char_boundary(i) {
+            i -= 1;
+        }
+        i
+    }
+}
+
+/// A TOML error as "file:line:column: what is wrong", with the field it is in when the
+/// error is about a field.
+fn syntax(text: &str, file: &str, e: &toml::de::Error) -> String {
+    match e.span() {
+        Some(span) => {
+            let (line, column) = position(text, span.start);
+            format!("{file}:{line}:{column}: {}", e.message())
+        }
+        None => format!("{file}: {}", e.message()),
+    }
+}
+
 /// Reads a job from its text, naming the file in any error.
 pub fn parse(text: &str, file: &str) -> Result<Job> {
-    let f: File =
-        toml::from_str(text).map_err(|e| Error::Job(format!("{file}: {}", e.message())))?;
+    let f: File = toml::from_str(text).map_err(|e| Error::Job(syntax(text, file, &e)))?;
     let tree = f.tree.read()?;
     let fell = f.fell.as_ref().map(|fl| fl.read(&tree)).transpose()?;
     let rig = f.rig.as_ref().map(|r| r.read(&tree)).transpose()?;

@@ -44,9 +44,51 @@ pub fn findings(j: &job::Job) -> Result<Vec<String>> {
     Ok(out)
 }
 
-pub fn run(out: &mut dyn Write, files: &[PathBuf], quiet: bool) -> Result<i32> {
+/// One file checked, for JSON.
+#[derive(Debug, serde::Serialize)]
+struct Checked {
+    file: String,
+    name: Option<String>,
+    error: Option<String>,
+    notes: Vec<String>,
+}
+
+fn json(out: &mut dyn Write, files: &[PathBuf]) -> Result<i32> {
+    let mut all = Vec::new();
+    for path in files {
+        let file = path.display().to_string();
+        let c = match job::read(path).and_then(|j| findings(&j).map(|n| (j.name, n))) {
+            Ok((name, notes)) => Checked {
+                file,
+                name: Some(name),
+                error: None,
+                notes,
+            },
+            Err(e) => Checked {
+                file,
+                name: None,
+                error: Some(e.to_string()),
+                notes: Vec::new(),
+            },
+        };
+        all.push(c);
+    }
+    say!(out, "{}", report::json(&all)?);
+    Ok(if all.iter().any(|c| c.error.is_some()) {
+        FAILED
+    } else if all.iter().any(|c| !c.notes.is_empty()) {
+        FINDINGS
+    } else {
+        OK
+    })
+}
+
+pub fn run(out: &mut dyn Write, files: &[PathBuf], quiet: bool, as_json: bool) -> Result<i32> {
     if files.is_empty() {
         return Err(Error::Job("give the job files to check".into()));
+    }
+    if as_json {
+        return json(out, files);
     }
     let (mut broken, mut wanting) = (0, 0);
     for path in files {
