@@ -188,3 +188,29 @@ fn drawing_the_notch() {
     assert_eq!(r.code, cli::FAILED);
     assert!(r.err.contains("no [fell] section"), "{}", r.err);
 }
+
+#[test]
+fn which_way_it_would_go_on_its_own() {
+    // leaning to 100 it would go east by south
+    let path = job_file("oak-natural.toml", OAK);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("on its own it would go towards 100 E"),
+        "{}",
+        r.out
+    );
+    // with a heavy crown to the north as well, its weight swings round towards it
+    let crowned = OAK.replace(
+        "lean_bearing = 100",
+        "lean_bearing = 100\ncrown_offset = \"3 m\"\ncrown_bearing = 0",
+    );
+    let path = job_file("oak-natural-crown.toml", &crowned);
+    let j = notchwright::job::read(&path).unwrap();
+    let n = notchwright::report::natural_fall(&j).unwrap().unwrap();
+    assert!(n < 100.0 && n > 0.0, "{n}");
+    // an upright tree with an even crown has no way of its own
+    let upright = OAK.replace(r#"lean = "3 deg""#, r#"lean = "0 deg""#);
+    let path = job_file("oak-natural-none.toml", &upright);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert!(!r.out.contains("on its own"), "{}", r.out);
+}

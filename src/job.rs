@@ -165,6 +165,7 @@ pub struct RigIn {
     pub factor: Option<f64>,
     pub hand: Option<String>,
     pub let_run: Option<bool>,
+    pub condition: Option<f64>,
     pub reach: Option<String>,
     pub rot: Option<f64>,
     /// "balance" or "butt"
@@ -466,6 +467,7 @@ impl RigIn {
             factor: self.factor.unwrap_or(rope::DYNAMIC),
             hand: optional("rig.hand", &self.hand, Kind::Force, 0.3)?,
             let_run: self.let_run.unwrap_or(false),
+            condition: self.condition.unwrap_or(1.0),
         };
         let point = quantity("rig.point", &self.point, Kind::Length)?;
         let device = optional("rig.device", &self.device, Kind::Length, 1.0)?;

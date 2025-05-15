@@ -63,6 +63,22 @@ pub struct FellReport {
     /// the strap to leave on a bore cut for a strong forward lean, m; None for a straight
     /// back cut
     pub strap: Option<f64>,
+    /// the bearing the tree would fall towards on its own, the way its weight leans; None
+    /// for a tree whose weight stands over its stump
+    pub natural: Option<f64>,
+}
+
+/// The bearing a tree would fall towards on its own: the way its weight stands off the
+/// stump, lean and crown together; None when it stands within a hundredth of its height.
+pub fn natural_fall(job: &Job) -> Result<Option<f64>> {
+    // measured against a line due north, forward is north and the side is east
+    let b = job.tree.balance(0.0)?;
+    if b.forward.hypot(b.side) < job.tree.stem.height / 100.0 {
+        return Ok(None);
+    }
+    Ok(Some(crate::zone::bearing(
+        b.side.atan2(b.forward).to_degrees(),
+    )))
 }
 
 /// The felling plan of a job.
@@ -117,6 +133,7 @@ pub fn fell(job: &Job) -> Result<FellReport> {
             .map(|t| t.name.clone())
             .collect(),
         tipping,
+        natural: natural_fall(job)?,
         strap: match crate::notch::back_cut(
             p,
             balance.forward,
@@ -235,6 +252,8 @@ pub struct RigReport {
     pub weakest: String,
     pub limit: f64,
     pub factor: f64,
+    /// the rope's strength as a fraction of new
+    pub condition: f64,
     pub redirect: String,
     pub wraps: f64,
     /// where each piece is tied, in words
@@ -316,6 +335,7 @@ pub fn rig(job: &Job) -> Result<RigReport> {
         weakest: s.rigged.weakest()?,
         limit: s.limit()?,
         factor: s.factor,
+        condition: s.condition,
         redirect,
         wraps: s.device.wraps,
         tie: match td.tie {

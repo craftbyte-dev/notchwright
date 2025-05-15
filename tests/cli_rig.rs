@@ -241,3 +241,16 @@ fn re_rigging_is_shown() {
         csv.out
     );
 }
+
+#[test]
+fn a_worn_rope() {
+    let worn = ASH.replace(r#"point = "12 m""#, "point = \"12 m\"\ncondition = 0.75");
+    let path = job_file("ash-worn.toml", &worn);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        r.out
+            .contains("carrying 2.6 kN at 10:1, the rope at 75% of new"),
+        "{}",
+        r.out
+    );
+}

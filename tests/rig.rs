@@ -25,6 +25,7 @@ fn setup() -> Setup {
         factor: rope::DYNAMIC,
         hand: 0.3,
         let_run: false,
+        condition: 1.0,
     }
 }
 
@@ -98,4 +99,16 @@ fn rigs_that_cannot_be_checked() {
     s.rigged.pin_ratio = Some(0.5);
     assert!(s.check(50.0, 0.3).is_err());
     assert!(setup().check(0.0, 0.3).is_err());
+}
+
+#[test]
+fn a_worn_rope_carries_less() {
+    let mut s = setup();
+    let new = s.limit().unwrap();
+    s.condition = 0.8;
+    assert!(close(s.limit().unwrap(), new * 0.8, 1e-12));
+    for bad in [0.0, 1.2, f64::NAN] {
+        s.condition = bad;
+        assert!(s.limit().is_err(), "{bad}");
+    }
 }

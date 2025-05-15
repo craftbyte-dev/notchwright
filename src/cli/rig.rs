@@ -17,7 +17,17 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         kilonewtons(r.strength),
         r.weakest
     );
-    say!(out, "carrying {} at {}:1", kilonewtons(r.limit), r.factor);
+    if r.condition < 1.0 {
+        say!(
+            out,
+            "carrying {} at {}:1, the rope at {:.0}% of new",
+            kilonewtons(r.limit),
+            r.factor,
+            r.condition * 100.0
+        );
+    } else {
+        say!(out, "carrying {} at {}:1", kilonewtons(r.limit), r.factor);
+    }
     say!(
         out,
         "through {} at {}, {} wraps on the device at {}",

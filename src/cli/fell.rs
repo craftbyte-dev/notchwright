@@ -35,6 +35,9 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         units::metres(fell.stump)
     );
     say!(out, "fell towards {}", compass(fell.bearing));
+    if let Some(n) = crate::report::natural_fall(job)? {
+        say!(out, "on its own it would go towards {}", compass(n));
+    }
     say!(out, "");
     say!(
         out,

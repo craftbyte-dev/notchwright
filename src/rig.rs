@@ -27,6 +27,8 @@ pub struct Setup {
     /// whether the ground worker lets the line run when it pulls past what the hand,
     /// the device and the redirect hold, rather than holding it fast
     pub let_run: bool,
+    /// the rope's strength as a fraction of what it was new, for one that has been worked
+    pub condition: f64,
 }
 
 /// A rig checked for a piece.
@@ -54,7 +56,13 @@ impl Setup {
         if self.factor.is_nan() || self.factor < 1.0 {
             return Err(Error::Rig(format!("a design factor of {}", self.factor)));
         }
-        Ok(self.rigged.strength()? / self.factor)
+        if self.condition.is_nan() || self.condition <= 0.0 || self.condition > 1.0 {
+            return Err(Error::Rig(format!(
+                "a rope at {} of its new strength",
+                self.condition
+            )));
+        }
+        Ok(self.rigged.strength()? * self.condition / self.factor)
     }
 
     /// Checks the rig for a piece of a mass falling a drop before the rope comes tight.
