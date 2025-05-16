@@ -249,6 +249,26 @@ enum Command {
         #[arg(long)]
         down_to: Option<String>,
     },
+    /// A quantity in another unit, such as 60ft in m
+    Convert {
+        /// the quantity, such as 60ft or 7200lbf
+        quantity: String,
+        /// the unit to give it in
+        #[arg(long)]
+        to: String,
+    },
+    /// How tall a tree is from its shadow and a stick's
+    Shadow {
+        /// the tree's shadow from its base
+        #[arg(long)]
+        shadow: String,
+        /// a stick stood upright
+        #[arg(long, default_value = "1m")]
+        stick: String,
+        /// the stick's shadow
+        #[arg(long)]
+        stick_shadow: String,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -405,6 +425,12 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             sheet::run(out, &crate::job::read(&job)?, output.as_deref())
         }
         Command::Ropes => tables::ropes(out),
+        Command::Convert { quantity, to } => tables::convert(out, &quantity, &to),
+        Command::Shadow {
+            shadow,
+            stick,
+            stick_shadow,
+        } => tables::shadow(out, &shadow, &stick, &stick_shadow),
         Command::Pulley {
             system,
             load,

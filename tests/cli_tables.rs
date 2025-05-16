@@ -63,3 +63,26 @@ fn one_catch() {
     ]);
     assert!(rope.err.contains("no rope \"twine\""), "{}", rope.err);
 }
+
+#[test]
+fn converting_and_shadows() {
+    let r = run(&["convert", "60ft", "--to", "m"]);
+    assert_eq!(
+        (r.code, r.out.trim()),
+        (cli::OK, "60ft is 18.288 m (length)")
+    );
+    let f = run(&["convert", "7200lbf", "--to", "kN"]);
+    assert!(f.out.contains("is 32.0272 kN (force)"), "{}", f.out);
+    assert_eq!(run(&["convert", "60", "--to", "m"]).code, cli::FAILED);
+    let s = run(&["shadow", "--shadow", "15m", "--stick-shadow", "75cm"]);
+    assert_eq!(s.code, cli::OK, "{}", s.err);
+    assert!(
+        s.out.contains("height 20.00 m") && s.out.contains("the sun is 53.1 deg up"),
+        "{}",
+        s.out
+    );
+    assert_eq!(
+        run(&["shadow", "--shadow", "15m", "--stick-shadow", "0m"]).code,
+        cli::FAILED
+    );
+}

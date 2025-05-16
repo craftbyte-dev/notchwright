@@ -94,3 +94,34 @@ pub fn shock(
     say!(out, "within the rope's {} at 10:1", kilonewtons(wll));
     Ok(OK)
 }
+
+pub fn convert(out: &mut dyn Write, text: &str, to: &str) -> Result<i32> {
+    let (v, kind) = units::convert(text, to)?;
+    say!(out, "{} is {} {} ({kind})", text.trim(), trim(v), to.trim());
+    Ok(OK)
+}
+
+/// A number with no more figures than it needs.
+fn trim(v: f64) -> String {
+    let s = format!("{v:.4}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" {
+        "0".into()
+    } else {
+        s.into()
+    }
+}
+
+pub fn shadow(out: &mut dyn Write, shadow: &str, stick: &str, stick_shadow: &str) -> Result<i32> {
+    let (s, k, ks) = (
+        units::parse(shadow, Kind::Length)?,
+        units::parse(stick, Kind::Length)?,
+        units::parse(stick_shadow, Kind::Length)?,
+    );
+    let h = units::from_shadows(s, k, ks).ok_or_else(|| {
+        crate::Error::Sighting("shadows and a stick must all be longer than nothing".into())
+    })?;
+    say!(out, "height {}", metres(h));
+    say!(out, "the sun is {:.1} deg up", k.atan2(ks).to_degrees());
+    Ok(OK)
+}

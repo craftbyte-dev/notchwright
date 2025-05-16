@@ -95,3 +95,28 @@ fn errors_name_the_kind() {
     assert_eq!(Kind::Mass.to_string(), "mass");
     assert_eq!(Kind::Angle.to_string(), "angle");
 }
+
+#[test]
+fn converting() {
+    let (v, k) = units::convert("60ft", "m").unwrap();
+    assert!(close(v, 18.288) && k == Kind::Length);
+    let (v, _) = units::convert("2 t", "lb").unwrap();
+    assert!(close(v, 2000.0 / 0.45359237));
+    let (v, k) = units::convert("32 kN", "lbf").unwrap();
+    assert!(close(v, 32.0 / (0.45359237 * 9.80665 / 1000.0)) && k == Kind::Force);
+    let (v, _) = units::convert("100%", "deg").unwrap();
+    assert!(close(v, 45.0));
+    // a bare number has no kind to go by, and units must be of one kind
+    assert!(units::convert("60", "m").is_err());
+    assert!(units::convert("60ft", "kg").is_err());
+    assert!(units::convert("60ft", "").is_err());
+    assert_eq!(units::kind_of("3 kN"), Some(Kind::Force));
+    assert_eq!(units::kind_of("tall"), None);
+}
+
+#[test]
+fn heights_from_shadows() {
+    assert!(close(units::from_shadows(15.0, 1.0, 0.75).unwrap(), 20.0));
+    assert!(units::from_shadows(15.0, 1.0, 0.0).is_none());
+    assert!(units::from_shadows(-15.0, 1.0, 0.5).is_none());
+}

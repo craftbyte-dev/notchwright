@@ -178,3 +178,45 @@ fn tidy(v: f64, places: i32) -> f64 {
         v
     }
 }
+
+/// The kind of quantity a text is written as, found by its unit; None for a bare number,
+/// which could be anything, or for text that is no quantity.
+pub fn kind_of(text: &str) -> Option<Kind> {
+    let t = text.trim();
+    if t.parse::<f64>().is_ok() {
+        return None;
+    }
+    [Kind::Length, Kind::Mass, Kind::Force, Kind::Angle]
+        .into_iter()
+        .find(|&k| parse(t, k).is_ok())
+}
+
+/// A quantity written in one unit turned into another of the same kind: "60ft" into "m".
+pub fn convert(text: &str, to: &str) -> Result<(f64, Kind)> {
+    let kind = kind_of(text).ok_or_else(|| Error::Unit {
+        text: text.to_string(),
+        kind: Kind::Length,
+    })?;
+    let base = parse(text, kind)?;
+    let unit = to.trim().to_lowercase();
+    let factor = kind
+        .factor(&unit)
+        .filter(|_| !unit.is_empty())
+        .ok_or_else(|| Error::Unit {
+            text: to.to_string(),
+            kind,
+        })?;
+    Ok((base / factor, kind))
+}
+
+/// The height of a tree from shadows: its shadow is to its height as a stick's shadow is
+/// to the stick's, the sun the same for both.
+pub fn from_shadows(shadow: f64, stick: f64, stick_shadow: f64) -> Option<f64> {
+    if [shadow, stick, stick_shadow]
+        .iter()
+        .any(|v| v.is_nan() || *v <= 0.0)
+    {
+        return None;
+    }
+    Some(shadow * stick / stick_shadow)
+}
