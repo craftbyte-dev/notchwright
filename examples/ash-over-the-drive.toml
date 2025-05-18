@@ -1,0 +1,25 @@
+# An ash with dieback over a drive: the long limb over the road comes off first, then
+# the top in short pieces tied at the butt, the block moved down as the stem comes down.
+name = "Ash over the drive"
+
+[tree]
+species = "ash"
+dbh = "560 mm"
+height = "19 m"
+crown_base = "9 m"
+
+[rig]
+rope = "db16"
+knots = ["eye splice", "running bowline"]
+pin_ratio = 10
+point = "15 m"
+lower_points = ["10 m"]
+device = "1 m"
+slack = "0.2 m"
+tie = "butt"
+let_run = true
+factor = 5
+cuts = ["17.5 m", "16 m", "14.5 m", "13 m", "11.5 m", "10 m"]
+limbs = [
+  { name = "road limb", height = "11 m", diameter = "180 mm", length = "5 m", rise = "15 deg", piece_length = "1.2 m" },
+]

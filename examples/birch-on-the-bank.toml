@@ -1,0 +1,16 @@
+# A birch leaning hard out over a bank: fell it the way it leans, with a bore cut and a
+# strap so it cannot split up the stem.
+name = "Birch on the bank"
+
+[tree]
+species = "silver birch"
+dbh = "380 mm"
+height = "17 m"
+lean = "12 deg"
+lean_bearing = 210
+moisture = "green"
+
+[fell]
+bearing = 210
+notch = "humboldt"
+targets = [{ name = "path", bearing = 120, distance = "6 m", width = "2 m" }]

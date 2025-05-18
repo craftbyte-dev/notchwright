@@ -1,0 +1,23 @@
+# A big oak leaning back from the only clear line, a shed close by on one side.
+name = "Oak by the barn"
+
+[tree]
+species = "english oak"
+girth = "8ft 2in"
+height = "22 m"
+lean = "3 deg"
+lean_bearing = 280
+crown_base = "7 m"
+crown_offset = "1.5 m"
+crown_bearing = 300
+
+[fell]
+bearing = 95
+notch = "open face"
+stump = "0.3 m"
+wedge_height = "30 mm"
+pull = { at = "10 m", anchor = "38 m", margin = 1.5 }
+targets = [
+  { name = "shed", bearing = 120, distance = "14 m", width = "4 m" },
+  { name = "gate", bearing = 80, distance = "30 m", width = "3 m" },
+]

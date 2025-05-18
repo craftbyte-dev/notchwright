@@ -1,0 +1,17 @@
+# A tall Douglas fir in a walled garden with no room to fell or lower: the top is
+# rigged out and the rest picked by crane over the house.
+name = "Fir in the garden"
+
+[tree]
+species = "douglas fir"
+dbh = "780 mm"
+height = "27 m"
+form = "paraboloid"
+
+[crane]
+chart = "6:16, 10:9.5, 14:6.2, 18:4.4, 22:3.2, 26:2.4"
+radius = "13 m"
+land = "21 m"
+rigging = "180 kg"
+margin = 0.2
+cuts = ["23 m", "19 m", "15 m", "11 m", "7 m", "3 m"]
