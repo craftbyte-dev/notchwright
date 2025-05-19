@@ -4,9 +4,7 @@
 use super::{FINDINGS, OK};
 use crate::error::{Error, Result};
 use crate::job::Job;
-use crate::notch;
-use crate::units::{self, metres, millimetres};
-use crate::wedge;
+use crate::units::{self, millimetres};
 use crate::zone;
 use std::io::Write;
 
@@ -129,87 +127,13 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
 /// What the tree's weight asks of the cut: wedges or a pull for a back lean, a tapered
 /// hinge for a side lean. Returns how many things it found to look at.
 fn tipping(out: &mut dyn Write, job: &Job) -> Result<usize> {
-    let fell = job.fell.as_ref().expect("felling plans only");
-    let b = job.tree.balance(fell.bearing)?;
-    let p = &fell.plan;
     let mut found = 0;
-    // weight a quarter of the stem's width off the line pulls the tree off it
-    if b.side.abs() > p.diameter / 4.0 {
-        let (lean, thick) = if b.side > 0.0 {
-            ("right", "left")
+    for said in crate::report::tipping(job)? {
+        if said.note {
+            say!(out, "note: {}", said.text);
+            found += 1;
         } else {
-            ("left", "right")
-        };
-        say!(
-            out,
-            "note: the weight is {} to the {lean} of the line; leave the hinge thicker on the {thick}",
-            metres(b.side.abs())
-        );
-        found += 1;
-    }
-    if let notch::BackCut::BoreAndStrap { strap } =
-        notch::back_cut(p, b.forward, b.height, job.tree.species.splits())
-    {
-        say!(
-            out,
-            "note: the weight is {} forward; bore the back cut behind the hinge and leave a {} strap at the back to cut last, from the side",
-            metres(b.forward),
-            millimetres(strap)
-        );
-        found += 1;
-    }
-    match wedge::wedges(&b, p, fell.wedge_height) {
-        Ok(l) if l.behind > 0.0 => {
-            say!(
-                out,
-                "the weight is {} behind the hinge: lift {} with {} wedge{} of {}, {} on them",
-                millimetres(l.behind),
-                millimetres(l.lift),
-                l.wedges,
-                if l.wedges == 1 { "" } else { "s" },
-                millimetres(fell.wedge_height),
-                units::kilonewtons(l.force)
-            );
-            if l.wedges > 2 {
-                say!(
-                    out,
-                    "note: more than two wedges stacked; pull it over with a line instead"
-                );
-                found += 1;
-            }
-        }
-        Ok(_) => say!(
-            out,
-            "the weight is over the hinge: the tree goes on its own"
-        ),
-        Err(e) => {
-            say!(out, "note: {e}");
-            found += 1;
-        }
-    }
-    if let Some(pull) = &fell.pull {
-        let line = wedge::pull(
-            &b,
-            p,
-            pull.at,
-            pull.anchor,
-            job.tree.stem.height,
-            pull.margin,
-        )?;
-        say!(
-            out,
-            "a line tied {} up to an anchor {} off pulls {} at {:.0} deg",
-            metres(pull.at),
-            metres(pull.anchor),
-            units::kilonewtons(line.tension),
-            line.angle
-        );
-        if !line.clear {
-            say!(
-                out,
-                "note: the anchor is inside a tree length and a half; move it back"
-            );
-            found += 1;
+            say!(out, "{}", said.text);
         }
     }
     Ok(found)

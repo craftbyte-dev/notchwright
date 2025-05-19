@@ -92,3 +92,21 @@ fn the_birch_wants_a_bore_cut() {
     let svg = run(&["draw", "--notch", &example("birch-on-the-bank.toml")]);
     assert!(svg.out.starts_with("<svg"));
 }
+
+#[test]
+fn the_check_says_what_the_felling_plan_says() {
+    for name in ["oak-by-the-barn.toml", "birch-on-the-bank.toml"] {
+        let fell = run(&["fell", &example(name)]);
+        let check = run(&["check", &example(name)]);
+        assert_eq!(fell.code, check.code, "{name}");
+        for note in fell.out.lines().filter_map(|l| l.strip_prefix("note: ")) {
+            assert!(
+                check.out.contains(note),
+                "{name}: {note:?} not in\n{}",
+                check.out
+            );
+        }
+        let json = run(&["fell", "--json", &example(name)]);
+        assert_eq!(json.code, fell.code, "{name}");
+    }
+}

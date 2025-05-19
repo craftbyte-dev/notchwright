@@ -324,11 +324,13 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             if json {
                 let r = crate::report::fell(&job)?;
                 say!(out, "{}", crate::report::json(&r)?);
-                return Ok(if r.in_the_way.is_empty() && r.warnings.is_empty() {
-                    OK
-                } else {
-                    FINDINGS
-                });
+                return Ok(
+                    if r.in_the_way.is_empty() && r.warnings.is_empty() && r.notes.is_empty() {
+                        OK
+                    } else {
+                        FINDINGS
+                    },
+                );
             }
             fell::run(out, &job)
         }

@@ -17,9 +17,7 @@ pub fn findings(j: &job::Job) -> Result<Vec<String>> {
         for t in &f.in_the_way {
             out.push(format!("{t} is in the way of the fall"));
         }
-        if f.tipping.is_none() {
-            out.push("the notch cannot open far enough to tip it".into());
-        }
+        out.extend(f.notes.iter().cloned());
     }
     if j.rig.is_some() {
         let r = report::rig(j)?;

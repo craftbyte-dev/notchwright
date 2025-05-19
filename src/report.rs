@@ -66,6 +66,8 @@ pub struct FellReport {
     /// the bearing the tree would fall towards on its own, the way its weight leans; None
     /// for a tree whose weight stands over its stump
     pub natural: Option<f64>,
+    /// what the weight asks of the cut, each to look at before work starts
+    pub notes: Vec<String>,
 }
 
 /// The bearing a tree would fall towards on its own: the way its weight stands off the
@@ -134,6 +136,11 @@ pub fn fell(job: &Job) -> Result<FellReport> {
             .collect(),
         tipping,
         natural: natural_fall(job)?,
+        notes: self::tipping(job)?
+            .into_iter()
+            .filter(|s| s.note)
+            .map(|s| s.text)
+            .collect(),
         strap: match crate::notch::back_cut(
             p,
             balance.forward,
@@ -439,4 +446,99 @@ pub fn picks(job: &Job) -> Result<Vec<PickReport>> {
         });
     }
     Ok(out)
+}
+
+/// One thing said about a job, and whether it is a note to look at before work starts.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Said {
+    pub text: String,
+    pub note: bool,
+}
+
+impl Said {
+    fn line(text: String) -> Said {
+        Said { text, note: false }
+    }
+    fn note(text: String) -> Said {
+        Said { text, note: true }
+    }
+}
+
+/// What the tree's weight asks of the cut, in the order the felling plan gives it: a
+/// tapered hinge for a side lean, a bore cut for a forward one, wedges or a pull line for
+/// a back lean.
+pub fn tipping(job: &Job) -> Result<Vec<Said>> {
+    let fell = job
+        .fell
+        .as_ref()
+        .ok_or_else(|| Error::Job(format!("{}: the job has no [fell] section", job.name)))?;
+    let b = job.tree.balance(fell.bearing)?;
+    let p = &fell.plan;
+    let mut said = Vec::new();
+    // weight a quarter of the stem's width off the line pulls the tree off it
+    if b.side.abs() > p.diameter / 4.0 {
+        let (lean, thick) = if b.side > 0.0 {
+            ("right", "left")
+        } else {
+            ("left", "right")
+        };
+        said.push(Said::note(format!(
+            "the weight is {} to the {lean} of the line; leave the hinge thicker on the {thick}",
+            metres(b.side.abs())
+        )));
+    }
+    if let crate::notch::BackCut::BoreAndStrap { strap } =
+        crate::notch::back_cut(p, b.forward, b.height, job.tree.species.splits())
+    {
+        said.push(Said::note(format!(
+            "the weight is {} forward; bore the back cut behind the hinge and leave a {} strap at the back to cut last, from the side",
+            metres(b.forward),
+            millimetres(strap)
+        )));
+    }
+    match wedge::wedges(&b, p, fell.wedge_height) {
+        Ok(l) if l.behind > 0.0 => {
+            said.push(Said::line(format!(
+                "the weight is {} behind the hinge: lift {} with {} wedge{} of {}, {} on them",
+                millimetres(l.behind),
+                millimetres(l.lift),
+                l.wedges,
+                if l.wedges == 1 { "" } else { "s" },
+                millimetres(fell.wedge_height),
+                crate::units::kilonewtons(l.force)
+            )));
+            if l.wedges > 2 {
+                said.push(Said::note(
+                    "more than two wedges stacked; pull it over with a line instead".into(),
+                ));
+            }
+        }
+        Ok(_) => said.push(Said::line(
+            "the weight is over the hinge: the tree goes on its own".into(),
+        )),
+        Err(e) => said.push(Said::note(e.to_string())),
+    }
+    if let Some(pull) = &fell.pull {
+        let line = wedge::pull(
+            &b,
+            p,
+            pull.at,
+            pull.anchor,
+            job.tree.stem.height,
+            pull.margin,
+        )?;
+        said.push(Said::line(format!(
+            "a line tied {} up to an anchor {} off pulls {} at {:.0} deg",
+            metres(pull.at),
+            metres(pull.anchor),
+            crate::units::kilonewtons(line.tension),
+            line.angle
+        )));
+        if !line.clear {
+            said.push(Said::note(
+                "the anchor is inside a tree length and a half; move it back".into(),
+            ));
+        }
+    }
+    Ok(said)
 }
