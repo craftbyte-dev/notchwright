@@ -194,6 +194,9 @@ pub struct WeighReport {
     pub side: Option<f64>,
     pub pieces: Vec<PieceReport>,
     pub pieces_mass: Option<f64>,
+    /// the limbs' pieces, named by their limb, and what they weigh together
+    pub limbs: Vec<(String, PieceReport)>,
+    pub limbs_mass: Option<f64>,
 }
 
 /// What a job's tree and pieces weigh.
@@ -218,6 +221,20 @@ pub fn weigh(job: &Job) -> Result<WeighReport> {
         forward: fall.map(|_| b.forward),
         side: fall.map(|_| b.side),
         pieces_mass: job.rig.as_ref().map(|r| pieces::total(&r.pieces)),
+        limbs: job
+            .rig
+            .iter()
+            .flat_map(|r| {
+                r.limbs
+                    .iter()
+                    .map(|l| (l.limb.clone(), PieceReport::from(&l.piece)))
+            })
+            .collect(),
+        limbs_mass: job
+            .rig
+            .as_ref()
+            .filter(|r| !r.limbs.is_empty())
+            .map(|r| r.limbs.iter().map(|l| l.piece.mass).sum()),
         pieces: ps,
     })
 }

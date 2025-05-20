@@ -85,8 +85,9 @@ pub fn cut(
     Ok(out)
 }
 
-/// Cuts the stem into pieces of a length from the top down to a height, the last piece
-/// shorter when the length does not go evenly.
+/// Cuts the stem into pieces of a length from the top down to a height. When the length
+/// does not go evenly the last piece is shorter, or longer when what is left would be
+/// less than half a piece.
 pub fn even(
     profile: &Profile,
     species: &Species,
@@ -102,6 +103,12 @@ pub fn even(
     while h > down_to + 1e-9 {
         heights.push(h);
         h -= length;
+    }
+    // a last piece shorter than half the rest goes with the piece above it
+    if let Some(&last) = heights.last() {
+        if last - down_to < length / 2.0 {
+            heights.pop();
+        }
     }
     heights.push(down_to);
     cut(profile, species, moisture, &heights)

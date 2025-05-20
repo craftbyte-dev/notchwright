@@ -86,3 +86,16 @@ fn cuts_that_cannot_be_made() {
     assert!(err.to_string().contains("21 m"), "{err}");
     assert!(pieces::heaviest(&[]).is_none());
 }
+
+#[test]
+fn a_short_last_piece_goes_with_the_one_above() {
+    let stem = Profile::taper(0.5, 20.0, Form::Cone).unwrap();
+    // 20 m down to 5 m in pieces of 3.5: 16.5, 13, 9.5, 6, then a metre would be left
+    let ps = pieces::even(&stem, ash(), Moisture::Green, 3.5, 5.0).unwrap();
+    let spans: Vec<_> = ps.iter().map(|p| (p.from, p.to)).collect();
+    assert_eq!(spans.last(), Some(&(5.0, 9.5)), "{spans:?}");
+    assert_eq!(ps.len(), 4);
+    // two metres left of four is half, and is kept as its own piece
+    let half = pieces::even(&stem, ash(), Moisture::Green, 4.0, 2.0).unwrap();
+    assert_eq!(half.last().map(|p| (p.from, p.to)), Some((2.0, 4.0)));
+}

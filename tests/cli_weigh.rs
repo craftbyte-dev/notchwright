@@ -82,3 +82,28 @@ fn a_tree_with_nothing_planned() {
     );
     assert!(!r.out.contains("pieces,"), "{}", r.out);
 }
+
+#[test]
+fn weighing_the_limbs() {
+    let limbed = ASH.replace(
+        r#"down_to = "6 m""#,
+        "down_to = \"6 m\"\nlimbs = [{ name = \"road limb\", height = \"10 m\", diameter = \"200 mm\", length = \"4 m\", piece_length = \"2 m\" }]",
+    );
+    let path = job_file("ash-weigh-limbs.toml", &limbed);
+    let r = run(&["weigh", path.to_str().unwrap()]);
+    assert!(r.out.contains("out on the road limb, "), "{}", r.out);
+    assert!(r.out.contains("2 limb pieces, "), "{}", r.out);
+    let json = run(&["weigh", "--json", path.to_str().unwrap()]);
+    let v: serde_json::Value = serde_json::from_str(&json.out).unwrap();
+    let total: f64 = v["limbs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l[1]["mass"].as_f64().unwrap())
+        .sum();
+    assert!((total - v["limbs_mass"].as_f64().unwrap()).abs() < 1e-9);
+    let plain = job_file("ash-weigh-nolimbs.toml", ASH);
+    let v: serde_json::Value =
+        serde_json::from_str(&run(&["weigh", "--json", plain.to_str().unwrap()]).out).unwrap();
+    assert!(v["limbs_mass"].is_null());
+}

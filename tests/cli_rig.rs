@@ -185,11 +185,12 @@ fn limbs_come_off_first() {
     let j = notchwright::job::read(&path).unwrap();
     let r = notchwright::report::rig(&j).unwrap();
     let limb_steps: Vec<_> = r.steps.iter().filter(|s| s.label == "road limb").collect();
-    // 5 m in pieces of 1.5 from the tip: four, then the stem's two
-    assert_eq!(limb_steps.len(), 4);
-    assert_eq!(r.steps.len(), 6);
-    assert!(r.steps[..4].iter().all(|s| s.label == "road limb"));
-    assert!(r.steps[4..]
+    // 5 m in pieces of 1.5 from the tip, the half metre left at the stem going with the
+    // piece before it: three, then the stem's two
+    assert_eq!(limb_steps.len(), 3);
+    assert_eq!(r.steps.len(), 5);
+    assert!(r.steps[..3].iter().all(|s| s.label == "road limb"));
+    assert!(r.steps[3..]
         .iter()
         .all(|s| s.label == "stem" && s.reach == 0.0));
     // a limb piece hangs out from the stem and pulls the rigging point sideways

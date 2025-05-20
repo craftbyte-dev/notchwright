@@ -86,5 +86,22 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
             heaviest.from
         );
     }
+    if let Some(total) = r.limbs_mass {
+        say!(out, "");
+        for (limb, p) in &r.limbs {
+            say!(
+                out,
+                "{:>8} out on the {limb}, {} through",
+                kilograms(p.mass),
+                millimetres(p.butt)
+            );
+        }
+        say!(
+            out,
+            "{} limb pieces, {} in all",
+            r.limbs.len(),
+            kilograms(total)
+        );
+    }
     Ok(OK)
 }

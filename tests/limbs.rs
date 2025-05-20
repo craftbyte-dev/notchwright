@@ -88,3 +88,23 @@ fn limbs_that_cannot_be_cut() {
     let err = limb(0.0).cut(ash, Moisture::Green, 0.0).unwrap_err();
     assert!(err.to_string().starts_with("limb: the long one"), "{err}");
 }
+
+#[test]
+fn a_stub_at_the_stem_goes_with_the_piece_before() {
+    let ash = species::lookup("ash").unwrap();
+    // 5 m in pieces of 1.2 would leave 0.2 m at the stem
+    let l = Limb {
+        length: 5.0,
+        ..limb(0.0)
+    };
+    let ps = l.cut(ash, Moisture::Green, 1.2).unwrap();
+    assert_eq!(ps.len(), 4);
+    let inner = &ps[3];
+    assert!(close(
+        inner.piece.volume,
+        volume::frustum(l.diameter_at(1.4), 0.3, 1.4),
+        1e-12
+    ));
+    let total: f64 = ps.iter().map(|p| p.piece.volume).sum();
+    assert!(close(total, volume::frustum(0.0, 0.3, 5.0), 1e-12));
+}

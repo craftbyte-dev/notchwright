@@ -73,8 +73,9 @@ impl Limb {
         self.diameter * (1.0 - (out / self.length).clamp(0.0, 1.0))
     }
 
-    /// Cuts it into pieces of a length from the tip in, the last against the stem shorter
-    /// when the length does not go evenly.
+    /// Cuts it into pieces of a length from the tip in. When the length does not go
+    /// evenly the piece against the stem is shorter, or longer when what is left would be
+    /// less than half a piece.
     pub fn cut(
         &self,
         species: &Species,
@@ -92,7 +93,11 @@ impl Limb {
         let mut out = Vec::new();
         let mut far = self.length;
         while far > 1e-9 {
-            let near = (far - piece_length).max(0.0);
+            let mut near = (far - piece_length).max(0.0);
+            // a stub at the stem shorter than half a piece goes with the piece before it
+            if near > 0.0 && near < piece_length / 2.0 {
+                near = 0.0;
+            }
             let (thick, thin) = (self.diameter_at(near), self.diameter_at(far));
             let l = far - near;
             let volume = PI * l / 12.0 * (thick * thick + thick * thin + thin * thin);
