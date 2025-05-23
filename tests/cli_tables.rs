@@ -86,3 +86,19 @@ fn converting_and_shadows() {
         cli::FAILED
     );
 }
+
+#[test]
+fn the_tables_as_json() {
+    let r = run(&["ropes", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&r.out).unwrap();
+    assert_eq!(v.as_array().unwrap().len(), notchwright::rope::ALL.len());
+    assert_eq!(v[2]["id"], "db16");
+    assert!((v[2]["stiffness"].as_f64().unwrap() - 380.0).abs() < 1e-9);
+    let s = run(&["species", "--json", "ash"]);
+    let v: serde_json::Value = serde_json::from_str(&s.out).unwrap();
+    assert_eq!(v[0]["name"], "ash");
+    assert_eq!(v[0]["splits"], true);
+    let all = run(&["species", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&all.out).unwrap();
+    assert_eq!(v.as_array().unwrap().len(), notchwright::species::ALL.len());
+}

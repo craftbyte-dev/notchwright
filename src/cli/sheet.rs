@@ -109,6 +109,40 @@ pub fn markdown(job: &Job) -> Result<(String, Vec<String>)> {
             ));
         }
     }
+    if let Some(c) = &job.crane {
+        add(String::new());
+        add("## Crane picks".into());
+        add(String::new());
+        let land = c
+            .land
+            .map(|l| format!(", landed at {}", metres(l)))
+            .unwrap_or_default();
+        add(format!(
+            "Picked at {}{land}, with {} of rigging and {:.0}% on each guessed weight.",
+            metres(c.radius),
+            kilograms(c.rigging),
+            c.margin * 100.0
+        ));
+        add(String::new());
+        add("| piece | mass | pick | of the chart | |".into());
+        add("| --- | --- | --- | --- | --- |".into());
+        for p in report::picks(job)? {
+            let worst = p
+                .landed
+                .or(p.picked)
+                .map(|v| format!("{v:.0}%"))
+                .unwrap_or_else(|| "beyond it".into());
+            add(format!(
+                "| {:.1} to {:.1} m | {} | {:.2} t | {} | {} |",
+                p.piece.from,
+                p.piece.to,
+                kilograms(p.piece.mass),
+                p.tonnes,
+                worst,
+                p.grade
+            ));
+        }
+    }
     add(String::new());
     add("## To look at before work starts".into());
     add(String::new());

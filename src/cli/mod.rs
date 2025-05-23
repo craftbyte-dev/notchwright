@@ -97,7 +97,11 @@ enum Command {
         csv: bool,
     },
     /// The rigging ropes known, with their strengths and working loads
-    Ropes,
+    Ropes {
+        /// write the table as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// What each knot and a tight bend leave of a rope's strength
     Knots,
     /// The shock of catching one falling piece on a rope
@@ -273,6 +277,9 @@ enum Command {
     Species {
         /// show one species, looked up by any of its names
         name: Option<String>,
+        /// write the table as JSON
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -318,7 +325,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             lean.as_deref(),
             away,
         ),
-        Command::Species { name } => species_list(out, name.as_deref()),
+        Command::Species { name, json } => species_list(out, name.as_deref(), json),
         Command::Fell { job, json } => {
             let job = crate::job::read(&job)?;
             if json {
@@ -426,7 +433,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         Command::Report { job, output } => {
             sheet::run(out, &crate::job::read(&job)?, output.as_deref())
         }
-        Command::Ropes => tables::ropes(out),
+        Command::Ropes { json } => tables::ropes(out, json),
         Command::Convert { quantity, to } => tables::convert(out, &quantity, &to),
         Command::Shadow {
             shadow,
@@ -507,7 +514,7 @@ fn height(
     Ok(OK)
 }
 
-fn species_list(out: &mut dyn Write, name: Option<&str>) -> Result<i32> {
+fn species_list(out: &mut dyn Write, name: Option<&str>, json: bool) -> Result<i32> {
     let list: Vec<&species::Species> = match name {
         Some(n) => vec![species::lookup(n).ok_or_else(|| {
             Error::Job(format!(
@@ -517,6 +524,19 @@ fn species_list(out: &mut dyn Write, name: Option<&str>) -> Result<i32> {
         })?],
         None => species::ALL.iter().collect(),
     };
+    if json {
+        let rows: Vec<serde_json::Value> = list
+            .iter()
+            .map(|s| {
+                serde_json::json!({
+                    "name": s.name, "aliases": s.aliases, "green": s.green, "seasoned": s.seasoned,
+                    "strength": s.strength, "conifer": s.conifer, "splits": s.splits(),
+                })
+            })
+            .collect();
+        say!(out, "{}", crate::report::json(&rows)?);
+        return Ok(OK);
+    }
     say!(
         out,
         "{:<20} {:>8} {:>10} {:>10}",

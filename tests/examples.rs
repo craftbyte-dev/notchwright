@@ -110,3 +110,12 @@ fn the_check_says_what_the_felling_plan_says() {
         assert_eq!(json.code, fell.code, "{name}");
     }
 }
+
+#[test]
+fn the_fir_sheet_lists_its_picks() {
+    let r = run(&["report", &example("fir-in-the-garden.toml")]);
+    assert_eq!(r.code, cli::OK, "{}", r.out);
+    assert!(r.out.contains("## Crane picks\n"), "{}", r.out);
+    assert!(r.out.contains("Picked at 13.00 m, landed at 21.00 m, with 180 kg of rigging and 20% on each guessed weight."), "{}", r.out);
+    assert_eq!(r.out.matches(" | routine |").count(), 6, "{}", r.out);
+}

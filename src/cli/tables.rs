@@ -9,7 +9,20 @@ use crate::shock;
 use crate::units::{self, kilonewtons, metres, millimetres, Kind};
 use std::io::Write;
 
-pub fn ropes(out: &mut dyn Write) -> Result<i32> {
+pub fn ropes(out: &mut dyn Write, json: bool) -> Result<i32> {
+    if json {
+        let rows: Vec<serde_json::Value> = rope::ALL
+            .iter()
+            .map(|r| {
+                serde_json::json!({
+                    "id": r.id, "name": r.name, "diameter": r.diameter, "mbs": r.mbs,
+                    "stretch": r.stretch, "mass": r.mass, "stiffness": r.stiffness(),
+                })
+            })
+            .collect();
+        say!(out, "{}", crate::report::json(&rows)?);
+        return Ok(OK);
+    }
     say!(
         out,
         "{:<8} {:<32} {:>8} {:>8} {:>8} {:>8} {:>7}",
