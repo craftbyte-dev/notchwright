@@ -1,0 +1,115 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_BACKTRACE: 1
+
+jobs:
+  lint:
+    name: rustfmt and clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - name: unit tests belong in tests/
+        run: |
+          if grep -rn '#\[cfg(test)\]' src; then exit 1; fi
+
+  test:
+    name: tests on ${{ matrix.os }} rust ${{ matrix.rust }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-latest]
+        rust: [1.84.1]
+        include:
+          - os: ubuntu-24.04
+            rust: 1.85.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+      - run: cargo build --locked --all-targets
+      - run: cargo test --locked --no-fail-fast
+
+  coverage:
+    name: coverage
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+          components: llvm-tools-preview
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - run: cargo llvm-cov --locked --summary-only --fail-under-lines 90
+
+  examples:
+    name: the example jobs through the command line
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.84.1
+      - run: cargo build --locked --release
+      - name: every example, every command it is written for
+        # 0 is a job in order and 3 one with something to look at; anything else fails
+        run: |
+          nw=./target/release/notchwright
+          expect() {
+            want=$1; shift
+            set +e; "$@" > /dev/null; got=$?; set -e
+            if [ "$got" -ne "$want" ]; then echo "exit $got from $*, wanted $want"; exit 1; fi
+          }
+          mkdir -p sheets
+          expect 3 $nw check examples/*.toml
+          expect 3 $nw fell examples/oak-by-the-barn.toml
+          expect 3 $nw fell --json examples/birch-on-the-bank.toml
+          expect 0 $nw weigh examples/ash-over-the-drive.toml
+          expect 0 $nw rig examples/ash-over-the-drive.toml
+          expect 0 $nw rig --csv examples/ash-over-the-drive.toml
+          expect 0 $nw picks examples/fir-in-the-garden.toml
+          for f in examples/*.toml; do
+            name=$(basename "$f" .toml)
+            $nw report "$f" --output "sheets/$name.md" || [ $? -eq 3 ]
+            $nw draw "$f" --output "sheets/$name.svg"
+          done
+          $nw draw --notch examples/oak-by-the-barn.toml --output sheets/oak-notch.svg
+      - name: the calculators
+        run: |
+          nw=./target/release/notchwright
+          $nw height --distance 20m --top 45deg --base -5deg
+          $nw shock --mass 60kg --drop 0.5m --length 20m
+          $nw pulley 3:1 --load 4kN
+          $nw speedline --span 30m --fall 10m --mass 60kg
+          $nw convert 60ft --to m
+          $nw new --species oak --dbh 600mm --height 18m --bearing 90 > new.toml
+          $nw check new.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sheets
+          path: sheets/
