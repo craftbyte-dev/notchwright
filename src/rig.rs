@@ -29,6 +29,10 @@ pub struct Setup {
     pub let_run: bool,
     /// the rope's strength as a fraction of what it was new, for one that has been worked
     pub condition: f64,
+    /// the working load limits marked on the rigging block and the lowering device, kN,
+    /// when they are known
+    pub block_wll: Option<f64>,
+    pub device_wll: Option<f64>,
 }
 
 /// A rig checked for a piece.
@@ -96,6 +100,22 @@ impl Setup {
                 limit,
                 self.rigged.weakest()?
             ));
+        }
+        if let Some(wll) = self.block_wll {
+            if point.force > wll {
+                problems.push(format!(
+                    "the block takes {:.1} kN, over the {:.1} kN marked on it",
+                    point.force, wll
+                ));
+            }
+        }
+        if let Some(wll) = self.device_wll {
+            if tensions.fall > wll {
+                problems.push(format!(
+                    "the lowering device takes {:.1} kN, over the {:.1} kN marked on it",
+                    tensions.fall, wll
+                ));
+            }
         }
         if tensions.hold > self.hand {
             problems.push(format!(

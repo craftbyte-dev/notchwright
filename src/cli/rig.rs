@@ -44,6 +44,13 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
             ps.join(" then ")
         );
     }
+    let marked: Vec<String> = [("block", r.block_wll), ("device", r.device_wll)]
+        .iter()
+        .filter_map(|(what, w)| w.map(|w| format!("the {what} marked {}", kilonewtons(w))))
+        .collect();
+    if !marked.is_empty() {
+        say!(out, "{}", marked.join(", "));
+    }
     say!(out, "each piece tied {}", r.tie);
     say!(out, "");
     say!(

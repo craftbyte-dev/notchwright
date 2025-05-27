@@ -255,3 +255,19 @@ fn a_worn_rope() {
         r.out
     );
 }
+
+#[test]
+fn the_marked_limits_are_shown() {
+    let rated = ASH.replace(
+        r#"point = "12 m""#,
+        "point = \"12 m\"\nblock_wll = \"30 kN\"\ndevice_wll = \"20 kN\"",
+    );
+    let path = job_file("ash-rated.toml", &rated);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        r.out
+            .contains("the block marked 30.0 kN, the device marked 20.0 kN"),
+        "{}",
+        r.out
+    );
+}

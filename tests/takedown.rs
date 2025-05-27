@@ -363,3 +363,28 @@ fn moving_the_rigging_point_down() {
             .contains("rig.lower_points[0]"));
     }
 }
+
+#[test]
+fn ratings_from_the_job() {
+    let rated = ASH.replace(
+        r#"slack = "0.2 m""#,
+        "slack = \"0.2 m\"\nblock_wll = \"10 kN\"\ndevice_wll = \"8 kN\"",
+    );
+    let r = job::parse(&rated, "ash.toml").unwrap().rig.unwrap();
+    assert_eq!(r.takedown.setup.block_wll, Some(10.0));
+    let steps = r.takedown.steps(&r.pieces).unwrap();
+    // the second piece, dropped from above the block, puts 21 kN on it
+    assert!(steps[1]
+        .check
+        .problems
+        .iter()
+        .any(|p| p.contains("over the 10.0 kN marked on it")));
+    let bad = ASH.replace(
+        r#"slack = "0.2 m""#,
+        "slack = \"0.2 m\"\nblock_wll = \"strong\"",
+    );
+    assert!(job::parse(&bad, "ash.toml")
+        .unwrap_err()
+        .to_string()
+        .contains("rig.block_wll"));
+}

@@ -26,6 +26,8 @@ fn setup() -> Setup {
         hand: 0.3,
         let_run: false,
         condition: 1.0,
+        block_wll: None,
+        device_wll: None,
     }
 }
 
@@ -111,4 +113,20 @@ fn a_worn_rope_carries_less() {
         s.condition = bad;
         assert!(s.limit().is_err(), "{bad}");
     }
+}
+
+#[test]
+fn the_block_and_the_device_have_their_limits() {
+    let mut s = setup();
+    let c = s.check(50.0, 0.3).unwrap();
+    assert!(c.ok());
+    s.block_wll = Some(c.point.force * 0.9);
+    s.device_wll = Some(c.tensions.fall * 0.9);
+    let over = s.check(50.0, 0.3).unwrap();
+    assert_eq!(over.problems.len(), 2, "{:?}", over.problems);
+    assert!(over.problems[0].starts_with("the block takes"));
+    assert!(over.problems[1].starts_with("the lowering device takes"));
+    s.block_wll = Some(c.point.force * 1.1);
+    s.device_wll = Some(c.tensions.fall * 1.1);
+    assert!(s.check(50.0, 0.3).unwrap().ok());
 }

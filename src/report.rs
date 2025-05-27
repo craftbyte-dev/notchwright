@@ -278,6 +278,9 @@ pub struct RigReport {
     pub factor: f64,
     /// the rope's strength as a fraction of new
     pub condition: f64,
+    /// the limits marked on the block and the device, kN, when given
+    pub block_wll: Option<f64>,
+    pub device_wll: Option<f64>,
     pub redirect: String,
     pub wraps: f64,
     /// where each piece is tied, in words
@@ -360,6 +363,8 @@ pub fn rig(job: &Job) -> Result<RigReport> {
         limit: s.limit()?,
         factor: s.factor,
         condition: s.condition,
+        block_wll: s.block_wll,
+        device_wll: s.device_wll,
         redirect,
         wraps: s.device.wraps,
         tie: match td.tie {
