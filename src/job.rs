@@ -90,6 +90,7 @@ pub struct TreeIn {
     pub crown_bearing: Option<f64>,
     pub lean: Option<String>,
     pub lean_bearing: Option<f64>,
+    pub cavity: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -359,6 +360,7 @@ impl TreeIn {
         t.crown_bearing = self.crown_bearing.unwrap_or(0.0);
         t.lean = optional("tree.lean", &self.lean, Kind::Angle, 0.0)?;
         t.lean_bearing = self.lean_bearing.unwrap_or(0.0);
+        t.cavity = optional("tree.cavity", &self.cavity, Kind::Length, 0.0)?;
         t.balance(0.0).map_err(|e| field("tree", e))?;
         Ok(t)
     }

@@ -273,6 +273,15 @@ enum Command {
         #[arg(long)]
         stick_shadow: String,
     },
+    /// How much a hollow stem has lost, and whether it is likely to fail
+    Decay {
+        /// the stem's diameter
+        #[arg(long)]
+        diameter: String,
+        /// the cavity's diameter
+        #[arg(long)]
+        cavity: String,
+    },
     /// The species known, with their weights and strengths
     Species {
         /// show one species, looked up by any of its names
@@ -434,6 +443,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             sheet::run(out, &crate::job::read(&job)?, output.as_deref())
         }
         Command::Ropes { json } => tables::ropes(out, json),
+        Command::Decay { diameter, cavity } => tables::decay(out, &diameter, &cavity),
         Command::Convert { quantity, to } => tables::convert(out, &quantity, &to),
         Command::Shadow {
             shadow,

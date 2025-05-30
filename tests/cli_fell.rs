@@ -214,3 +214,50 @@ fn which_way_it_would_go_on_its_own() {
     let r = run(&["fell", path.to_str().unwrap()]);
     assert!(!r.out.contains("on its own"), "{}", r.out);
 }
+
+#[test]
+fn a_hollow_stem() {
+    let hollow = OAK.replace(
+        r#"height = "21 m""#,
+        "height = \"21 m\"\ncavity = \"600 mm\"",
+    );
+    let path = job_file("oak-hollow.toml", &hollow);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS);
+    assert!(
+        r.out
+            .contains("the sound shell is 0.20 of the radius at the cut, under 0.3"),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("the hinge runs into the rot"), "{}", r.out);
+    let check = run(&["check", path.to_str().unwrap()]);
+    assert!(
+        check.out.contains("the hinge runs into the rot"),
+        "{}",
+        check.out
+    );
+    let sound = OAK.replace(
+        r#"height = "21 m""#,
+        "height = \"21 m\"\ncavity = \"150 mm\"",
+    );
+    let path = job_file("oak-sound.toml", &sound);
+    assert!(!run(&["fell", path.to_str().unwrap()]).out.contains("rot"));
+}
+
+#[test]
+fn the_decay_calculator() {
+    let r = run(&["decay", "--diameter", "800mm", "--cavity", "400mm"]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    assert!(
+        r.out.contains("sound shell 200 mm")
+            && r.out.contains("t/R 0.50")
+            && r.out.contains("12.5% of its bending strength lost"),
+        "{}",
+        r.out
+    );
+    assert!(r.out.contains("a cavity up to 560 mm"), "{}", r.out);
+    let bad = run(&["decay", "--diameter", "800mm", "--cavity", "650mm"]);
+    assert_eq!(bad.code, cli::FINDINGS);
+    assert!(bad.out.contains("likely to fail"), "{}", bad.out);
+}

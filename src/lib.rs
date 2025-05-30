@@ -8,6 +8,7 @@
 pub mod anchor;
 pub mod cli;
 pub mod crane;
+pub mod decay;
 pub mod error;
 pub mod friction;
 pub mod height;

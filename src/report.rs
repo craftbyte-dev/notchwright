@@ -518,6 +518,25 @@ pub fn tipping(job: &Job) -> Result<Vec<Said>> {
             millimetres(strap)
         )));
     }
+    if job.tree.cavity > 0.0 {
+        match crate::decay::Section::new(p.diameter, job.tree.cavity) {
+            Ok(d) => {
+                if d.likely_to_fail() {
+                    said.push(Said::note(format!(
+                        "the sound shell is {:.2} of the radius at the cut, under {}: the stem may fail as it is cut",
+                        d.t_over_r(),
+                        crate::decay::MATTHECK
+                    )));
+                }
+                if d.hinge_in_rot(p.depth, p.hinge) {
+                    said.push(Said::note(
+                        "the hinge runs into the rot and will not steer the tree; pull it over or take it down in pieces".into(),
+                    ));
+                }
+            }
+            Err(e) => said.push(Said::note(e.to_string())),
+        }
+    }
     match wedge::wedges(&b, p, fell.wedge_height) {
         Ok(l) if l.behind > 0.0 => {
             said.push(Said::line(format!(

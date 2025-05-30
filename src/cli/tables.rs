@@ -138,3 +138,31 @@ pub fn shadow(out: &mut dyn Write, shadow: &str, stick: &str, stick_shadow: &str
     say!(out, "the sun is {:.1} deg up", k.atan2(ks).to_degrees());
     Ok(OK)
 }
+
+pub fn decay(out: &mut dyn Write, diameter: &str, cavity: &str) -> Result<i32> {
+    let d = crate::decay::Section::new(
+        units::parse(diameter, Kind::Length)?,
+        units::parse(cavity, Kind::Length)?,
+    )?;
+    say!(
+        out,
+        "sound shell {} round the cavity",
+        millimetres(d.shell())
+    );
+    say!(out, "t/R {:.2}", d.t_over_r());
+    say!(out, "{:.1}% of its bending strength lost", d.loss() * 100.0);
+    if d.likely_to_fail() {
+        say!(
+            out,
+            "under Mattheck's {}: likely to fail",
+            crate::decay::MATTHECK
+        );
+        return Ok(super::FINDINGS);
+    }
+    say!(
+        out,
+        "a cavity up to {} keeps it over Mattheck's line",
+        millimetres(crate::decay::limit_cavity(d.diameter))
+    );
+    Ok(OK)
+}

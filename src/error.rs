@@ -63,6 +63,9 @@ pub enum Error {
     /// a spar that cannot be checked
     #[error("spar: {0}")]
     Spar(String),
+    /// a decayed section that cannot be measured
+    #[error("decay: {0}")]
+    Decay(String),
     /// a limb that cannot be cut
     #[error("limb: {0}")]
     Limb(String),

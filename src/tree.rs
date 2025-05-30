@@ -27,6 +27,8 @@ pub struct Tree {
     /// the stem's lean from upright, degrees, and the bearing it leans towards
     pub lean: f64,
     pub lean_bearing: f64,
+    /// the diameter of the rotten core at the cut, m; nought for a sound stem
+    pub cavity: f64,
 }
 
 /// The usual crown fraction of a species.
@@ -87,6 +89,7 @@ impl Tree {
             crown_bearing: 0.0,
             lean: 0.0,
             lean_bearing: 0.0,
+            cavity: 0.0,
         }
     }
 
