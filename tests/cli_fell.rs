@@ -261,3 +261,15 @@ fn the_decay_calculator() {
     assert_eq!(bad.code, cli::FINDINGS);
     assert!(bad.out.contains("likely to fail"), "{}", bad.out);
 }
+
+#[test]
+fn drawing_the_zone_from_the_command_line() {
+    let path = job_file("oak-zone.toml", OAK);
+    let r = run(&["draw", "--zone", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    assert!(r.out.contains("felling zone</title>"), "{}", r.out);
+    assert_eq!(
+        run(&["draw", "--zone", "--notch", path.to_str().unwrap()]).code,
+        cli::USAGE
+    );
+}

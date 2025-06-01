@@ -192,8 +192,11 @@ enum Command {
         #[arg(long, default_value_t = 600.0)]
         width: f64,
         /// draw the felling notch at the stump instead
-        #[arg(long)]
+        #[arg(long, conflicts_with = "zone")]
         notch: bool,
+        /// draw the felling zone in plan instead
+        #[arg(long)]
+        zone: bool,
     },
     /// Read job files and say what in them wants looking at
     Check {
@@ -381,16 +384,21 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             output,
             width,
             notch,
+            zone,
         } => {
             let job = crate::job::read(&job)?;
             if width.is_nan() || width < 50.0 {
                 return Err(Error::Job(format!("a drawing {width} pixels wide")));
             }
-            let drawing = if notch {
+            let drawing = if notch || zone {
                 let fell = job.fell.as_ref().ok_or_else(|| {
                     Error::Job(format!("{}: the job has no [fell] section", job.name))
                 })?;
-                crate::svg::notch(&fell.plan)
+                if zone {
+                    crate::svg::zone(fell, &job.name)
+                } else {
+                    crate::svg::notch(&fell.plan)
+                }
             } else {
                 crate::svg::takedown(&job)
             };

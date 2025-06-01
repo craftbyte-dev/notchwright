@@ -95,3 +95,31 @@ fn drawing_a_notch() {
         "{out}"
     );
 }
+
+#[test]
+fn drawing_the_zone() {
+    let text = r#"
+name = "Oak"
+[tree]
+species = "oak"
+dbh = "700 mm"
+height = "20 m"
+[fell]
+bearing = 90
+targets = [
+  { name = "shed", bearing = 95, distance = "12 m", width = "3 m" },
+  { name = "wall", bearing = 0, distance = "8 m", width = "6 m" },
+]
+"#;
+    let j = job::parse(text, "oak.toml").unwrap();
+    let out = svg::zone(j.fell.as_ref().unwrap(), &j.name).render(500.0);
+    assert!(out.contains("<title>Oak: felling zone</title>"), "{out}");
+    assert_eq!(out.matches(">escape</text>").count(), 2);
+    assert!(
+        out.contains(">shed</text>") && out.contains(">wall</text>") && out.contains(">090</text>")
+    );
+    // the shed is in the way and drawn as such; the wall is not
+    assert_eq!(out.matches("<circle class=\"cut\"").count(), 1);
+    // due east is along x, due north up the page
+    assert!(out.contains("cx=\"0.000\" cy=\"-8.000\""), "{out}");
+}

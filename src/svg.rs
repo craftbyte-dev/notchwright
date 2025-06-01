@@ -249,3 +249,39 @@ pub fn notch(plan: &crate::notch::Plan) -> Drawing {
     d.text((r + 0.05 * p.diameter, 0.0), "fall");
     d
 }
+
+/// A point a distance off on a compass bearing, in plan with north up.
+fn off(bearing: f64, distance: f64) -> (f64, f64) {
+    let (s, c) = bearing.to_radians().sin_cos();
+    (distance * s, distance * c)
+}
+
+/// The felling zone of a job in plan, north up: the swath the tree can land in, the ring
+/// everyone else stays outside, the escape routes and every target with its name.
+pub fn zone(fell: &crate::job::Fell, title: &str) -> Drawing {
+    let z = &fell.zone;
+    let mut d = Drawing::new(&format!("{title}: felling zone"));
+    let ring: Vec<(f64, f64)> = (0..=72).map(|i| off(i as f64 * 5.0, z.keep_off)).collect();
+    d.line(&ring, "ground");
+    let half = crate::zone::turn(z.left, z.right);
+    let mut swath = vec![(0.0, 0.0)];
+    for i in 0..=20 {
+        swath.push(off(z.left + half * i as f64 / 20.0, z.reach));
+    }
+    d.polygon(&swath, "crown");
+    d.line(&[(0.0, 0.0), off(z.fall, z.reach)], "cut");
+    for e in z.escape {
+        d.line(&[(0.0, 0.0), off(e, z.reach / 3.0)], "rope");
+        let (x, y) = off(e, z.reach / 3.0);
+        d.text((x, y), "escape");
+    }
+    for t in &fell.targets {
+        let at = off(t.bearing, t.distance);
+        let class = if z.hits(t) { "cut" } else { "point" };
+        d.circle(at, (t.width / 2.0).max(0.3), class);
+        d.text((at.0 + 0.5, at.1), &t.name);
+    }
+    d.circle((0.0, 0.0), 0.4, "stem");
+    d.text(off(z.fall, z.reach * 1.05), &format!("{:03.0}", z.fall));
+    d
+}
