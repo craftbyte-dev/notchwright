@@ -123,3 +123,30 @@ targets = [
     // due east is along x, due north up the page
     assert!(out.contains("cx=\"0.000\" cy=\"-8.000\""), "{out}");
 }
+
+#[test]
+fn drawing_the_limbs() {
+    let text = r#"
+[tree]
+species = "ash"
+dbh = "550 mm"
+height = "18 m"
+[rig]
+rope = "db16"
+point = "14 m"
+cuts = ["15 m"]
+limbs = [{ name = "road limb", height = "10 m", diameter = "200 mm", length = "5 m", rise = "20 deg", piece_length = "1.5 m" }]
+"#;
+    let j = job::parse(text, "ash.toml").unwrap();
+    let out = svg::takedown(&j).render(500.0);
+    assert!(out.contains(">road limb</text>"), "{out}");
+    let rig = j.rig.as_ref().unwrap();
+    // a dot and a cut for each limb piece, and the stem's cut
+    assert_eq!(
+        out.matches("class=\"cut\"").count(),
+        2 * rig.limbs.len() + 1
+    );
+    // a weight on each limb piece and on the stem's
+    assert_eq!(out.matches(" kg</text>").count(), rig.limbs.len() + 1);
+    assert_eq!(rig.limb_shapes.len(), 1);
+}

@@ -31,6 +31,9 @@ pub struct LimbPiece {
     pub piece: Piece,
     /// how far out from the stem its centre of gravity hangs, m
     pub reach: f64,
+    /// where along the limb from the stem it was cut, its near end and its far, m
+    pub near: f64,
+    pub far: f64,
 }
 
 /// The distance from the thick end of a frustum to its centre of gravity, along it.
@@ -115,6 +118,8 @@ impl Limb {
                     centre: self.height + along * sin,
                 },
                 reach: along * cos,
+                near,
+                far,
             });
             far = near;
         }

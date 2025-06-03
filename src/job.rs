@@ -200,6 +200,8 @@ pub struct Rig {
     pub pieces: Vec<Piece>,
     /// the limbs' pieces, taken off before the stem, each tip first
     pub limbs: Vec<LimbPiece>,
+    /// the limbs as they grow
+    pub limb_shapes: Vec<Limb>,
 }
 
 /// The felling as read and checked.
@@ -538,6 +540,7 @@ impl RigIn {
             (None, None) => return Err(Error::Job("rig: give the cuts or a piece_length".into())),
         };
         let mut limbs = Vec::new();
+        let mut limb_shapes = Vec::new();
         for (i, l) in self.limbs.iter().flatten().enumerate() {
             let at = |f: &str| format!("rig.limbs[{i}].{f}");
             let limb = Limb {
@@ -552,11 +555,13 @@ impl RigIn {
                 limb.cut(tree.species, tree.moisture, length)
                     .map_err(|e| field(&format!("rig.limbs[{i}]"), e))?,
             );
+            limb_shapes.push(limb);
         }
         Ok(Rig {
             takedown,
             pieces,
             limbs,
+            limb_shapes,
         })
     }
 }

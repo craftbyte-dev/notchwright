@@ -108,3 +108,11 @@ fn a_stub_at_the_stem_goes_with_the_piece_before() {
     let total: f64 = ps.iter().map(|p| p.piece.volume).sum();
     assert!(close(total, volume::frustum(0.0, 0.3, 5.0), 1e-12));
 }
+
+#[test]
+fn each_piece_knows_where_it_was_cut() {
+    let ash = species::lookup("ash").unwrap();
+    let ps = limb(0.0).cut(ash, Moisture::Green, 2.0).unwrap();
+    let ends: Vec<(f64, f64)> = ps.iter().map(|p| (p.near, p.far)).collect();
+    assert_eq!(ends, vec![(5.0, 7.0), (3.0, 5.0), (1.0, 3.0), (0.0, 1.0)]);
+}

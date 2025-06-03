@@ -176,6 +176,41 @@ pub fn takedown(job: &crate::job::Job) -> Drawing {
                 &format!("{:.0} kg", p.mass),
             );
         }
+        // each limb out from the stem's right side at its rise, a dot at each piece
+        for l in &rig.limb_shapes {
+            let (sin, cos) = l.rise.to_radians().sin_cos();
+            let root = (t.stem.diameter(l.height) / 2.0, l.height);
+            let tip = (root.0 + l.length * cos, root.1 + l.length * sin);
+            d.line(&[root, tip], "stem");
+            d.text((tip.0 + 0.3, tip.1), &l.name);
+        }
+        for lp in &rig.limbs {
+            d.circle(
+                (
+                    t.stem.diameter(lp.piece.centre) / 2.0 + lp.reach,
+                    lp.piece.centre,
+                ),
+                0.12,
+                "cut",
+            );
+            // the cut at the piece's near end, square across the limb
+            if let Some(l) = rig.limb_shapes.iter().find(|l| l.name == lp.limb) {
+                let (sin, cos) = l.rise.to_radians().sin_cos();
+                let root = t.stem.diameter(l.height) / 2.0;
+                let at = (root + lp.near * cos, l.height + lp.near * sin);
+                let half = l.diameter_at(lp.near) / 2.0 + 0.15;
+                d.line(
+                    &[
+                        (at.0 + half * sin, at.1 - half * cos),
+                        (at.0 - half * sin, at.1 + half * cos),
+                    ],
+                    "cut",
+                );
+                let mid = (lp.near + lp.far) / 2.0;
+                let label = (root + mid * cos, l.height + mid * sin + half + 0.2);
+                d.text(label, &format!("{:.0} kg", lp.piece.mass));
+            }
+        }
         let td = &rig.takedown;
         let x = t.stem.diameter(td.point) / 2.0;
         d.circle((x, td.point), 0.25, "point");
