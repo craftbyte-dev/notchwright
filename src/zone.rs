@@ -144,3 +144,21 @@ impl Zone {
         best.0
     }
 }
+
+/// How far along an escape route a feller must be able to go, unless a job says, m.
+pub const ESCAPE: f64 = 6.0;
+
+impl Zone {
+    /// The targets in the way of an escape route: within twenty degrees of it and `clear`
+    /// metres of the stump, where the feller has to get past them as the tree goes.
+    pub fn blocking<'a>(&self, route: usize, targets: &'a [Target], clear: f64) -> Vec<&'a Target> {
+        let b = self.escape[route.min(1)];
+        targets
+            .iter()
+            .filter(|t| {
+                let half_width = (t.width / 2.0).atan2(t.distance.max(1e-9)).to_degrees();
+                t.distance <= clear && turn(b, t.bearing).abs() <= 20.0 + half_width
+            })
+            .collect()
+    }
+}

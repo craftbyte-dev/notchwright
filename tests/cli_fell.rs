@@ -273,3 +273,36 @@ fn drawing_the_zone_from_the_command_line() {
         cli::USAGE
     );
 }
+
+#[test]
+fn a_blocked_escape_route() {
+    let text = format!("{OAK}targets = [{{ name = \"log pile\", bearing = 225, distance = \"4 m\", width = \"2 m\" }}]\n");
+    let path = job_file("oak-escape.toml", &text);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS);
+    assert!(
+        r.out
+            .contains("note: the escape route towards 225 is blocked by the log pile 4.00 m off"),
+        "{}",
+        r.out
+    );
+    let c = run(&["check", path.to_str().unwrap()]);
+    assert!(c.out.contains("blocked by the log pile"), "{}", c.out);
+}
+
+#[test]
+fn a_longer_escape_wanted() {
+    let text = format!("{OAK}escape_clear = \"10 m\"\ntargets = [{{ name = \"bench\", bearing = 315, distance = \"8 m\" }}]\n");
+    let path = job_file("oak-escape-far.toml", &text);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("blocked by the bench 8.00 m off"),
+        "{}",
+        r.out
+    );
+    let near = text.replace("escape_clear = \"10 m\"", "escape_clear = \"5 m\"");
+    let path = job_file("oak-escape-near.toml", &near);
+    assert!(!run(&["fell", path.to_str().unwrap()])
+        .out
+        .contains("blocked"));
+}

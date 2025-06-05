@@ -140,6 +140,7 @@ pub fn fell(job: &Job) -> Result<FellReport> {
             .into_iter()
             .filter(|s| s.note)
             .map(|s| s.text)
+            .chain(escape_notes(job))
             .collect(),
         strap: match crate::notch::back_cut(
             p,
@@ -468,6 +469,25 @@ pub fn picks(job: &Job) -> Result<Vec<PickReport>> {
         });
     }
     Ok(out)
+}
+
+/// What stands in the way of the feller getting clear.
+pub fn escape_notes(job: &Job) -> Vec<String> {
+    let Some(f) = &job.fell else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for route in 0..2 {
+        for t in f.zone.blocking(route, &f.targets, f.escape_clear) {
+            out.push(format!(
+                "the escape route towards {:03.0} is blocked by the {} {} off",
+                f.zone.escape[route],
+                t.name,
+                metres(t.distance)
+            ));
+        }
+    }
+    out
 }
 
 /// One thing said about a job, and whether it is a note to look at before work starts.

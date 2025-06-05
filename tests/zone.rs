@@ -83,3 +83,22 @@ fn zones_that_cannot_be() {
     let err = Zone::new(90.0, 20.0, 8.0, 95.0).unwrap_err();
     assert!(err.to_string().starts_with("zone: "), "{err}");
 }
+
+#[test]
+fn something_in_the_way_of_an_escape() {
+    // felled east, the routes run south west and north west
+    let z = Zone::new(90.0, 20.0, 8.0, 10.0).unwrap();
+    let pile = target("log pile", 230.0, 4.0, 2.0);
+    let far = target("hedge", 230.0, 15.0, 2.0);
+    let side = target("bin", 180.0, 4.0, 0.5);
+    let all = [pile, far, side];
+    let blocked: Vec<_> = z
+        .blocking(0, &all, zone::ESCAPE)
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect();
+    assert_eq!(blocked, ["log pile"]);
+    assert!(z.blocking(1, &all, zone::ESCAPE).is_empty());
+    // asked to get further clear, the hedge is in the way too
+    assert_eq!(z.blocking(0, &all, 20.0).len(), 2);
+}

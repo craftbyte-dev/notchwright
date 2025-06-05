@@ -120,6 +120,8 @@ pub struct FellIn {
     pub targets: Option<Vec<TargetIn>>,
     pub wedge_height: Option<String>,
     pub pull: Option<PullIn>,
+    /// how far along each escape route the feller must get clear
+    pub escape_clear: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -216,6 +218,8 @@ pub struct Fell {
     /// how far each felling wedge lifts, m
     pub wedge_height: f64,
     pub pull: Option<PullLine>,
+    /// how far along each escape route must be clear, m
+    pub escape_clear: f64,
 }
 
 /// The job as read and checked.
@@ -424,6 +428,12 @@ impl FellIn {
             targets,
             wedge_height: optional("fell.wedge_height", &self.wedge_height, Kind::Length, 0.03)?,
             pull,
+            escape_clear: optional(
+                "fell.escape_clear",
+                &self.escape_clear,
+                Kind::Length,
+                crate::zone::ESCAPE,
+            )?,
         })
     }
 }

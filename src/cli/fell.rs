@@ -99,6 +99,10 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
         compass(z.escape[0]),
         compass(z.escape[1])
     );
+    for note in crate::report::escape_notes(job) {
+        say!(out, "note: {note}");
+        findings += 1;
+    }
     let hit = z.in_the_way(&fell.targets);
     for t in &hit {
         say!(
