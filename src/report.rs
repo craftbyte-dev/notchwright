@@ -279,6 +279,9 @@ pub struct RigReport {
     pub factor: f64,
     /// the rope's strength as a fraction of new
     pub condition: f64,
+    /// the rope it takes to lower from the top point, and the rope there is, m
+    pub rope_needed: f64,
+    pub rope_length: Option<f64>,
     /// the limits marked on the block and the device, kN, when given
     pub block_wll: Option<f64>,
     pub device_wll: Option<f64>,
@@ -364,6 +367,8 @@ pub fn rig(job: &Job) -> Result<RigReport> {
         limit: s.limit()?,
         factor: s.factor,
         condition: s.condition,
+        rope_needed: td.rope_needed(td.point),
+        rope_length: td.rope_length,
         block_wll: s.block_wll,
         device_wll: s.device_wll,
         redirect,

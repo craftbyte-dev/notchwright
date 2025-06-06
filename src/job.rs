@@ -182,6 +182,8 @@ pub struct RigIn {
     pub limbs: Option<Vec<LimbIn>>,
     /// lower rigging points to move down to as the stem comes down
     pub lower_points: Option<Vec<String>>,
+    /// how long the lowering rope is
+    pub rope_length: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -501,6 +503,11 @@ impl RigIn {
         let mut takedown =
             Takedown::new(setup, point, device, slack).map_err(|e| field("rig", e))?;
         takedown.reach = optional("rig.reach", &self.reach, Kind::Length, 0.0)?;
+        takedown.rope_length = self
+            .rope_length
+            .as_ref()
+            .map(|l| quantity("rig.rope_length", l, Kind::Length))
+            .transpose()?;
         for (i, p) in self.lower_points.iter().flatten().enumerate() {
             let h = quantity(&format!("rig.lower_points[{i}]"), p, Kind::Length)?;
             if h <= device || h >= point {

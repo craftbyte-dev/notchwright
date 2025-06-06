@@ -271,3 +271,26 @@ fn the_marked_limits_are_shown() {
         r.out
     );
 }
+
+#[test]
+fn the_rope_it_takes() {
+    let path = job_file("ash-rope-length.toml", ASH);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        r.out
+            .contains("lowering from the top point takes 26.20 m of rope"),
+        "{}",
+        r.out
+    );
+    let given = ASH.replace(
+        r#"point = "12 m""#,
+        "point = \"12 m\"\nrope_length = \"30 m\"",
+    );
+    let path = job_file("ash-rope-given.toml", &given);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("30.00 m of rope for the 26.20 m it takes"),
+        "{}",
+        r.out
+    );
+}

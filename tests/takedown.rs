@@ -388,3 +388,27 @@ fn ratings_from_the_job() {
         .to_string()
         .contains("rig.block_wll"));
 }
+
+#[test]
+fn enough_rope_to_reach_the_ground() {
+    let r = job::parse(ASH, "ash.toml").unwrap().rig.unwrap();
+    // 11 m up to the block, 12 m down, and 2 m of tail and 1.2 m for three wraps
+    assert!((r.takedown.rope_needed(12.0) - 26.2).abs() < 1e-12);
+    let short = ASH.replace(
+        r#"slack = "0.2 m""#,
+        "slack = \"0.2 m\"\nrope_length = \"25 m\"",
+    );
+    let r = job::parse(&short, "ash.toml").unwrap().rig.unwrap();
+    let steps = r.takedown.steps(&r.pieces).unwrap();
+    assert!(steps.iter().all(|s| s
+        .check
+        .problems
+        .iter()
+        .any(|p| p.contains("the rope is 1.2 m short"))));
+    let long = short.replace(r#"rope_length = "25 m""#, r#"rope_length = "45 m""#);
+    let r = job::parse(&long, "ash.toml").unwrap().rig.unwrap();
+    let steps = r.takedown.steps(&r.pieces).unwrap();
+    assert!(!steps
+        .iter()
+        .any(|s| s.check.problems.iter().any(|p| p.contains("short"))));
+}

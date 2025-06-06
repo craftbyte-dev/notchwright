@@ -51,6 +51,19 @@ pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
     if !marked.is_empty() {
         say!(out, "{}", marked.join(", "));
     }
+    match r.rope_length {
+        Some(l) => say!(
+            out,
+            "{} of rope for the {} it takes from the top point",
+            metres(l),
+            metres(r.rope_needed)
+        ),
+        None => say!(
+            out,
+            "lowering from the top point takes {} of rope",
+            metres(r.rope_needed)
+        ),
+    }
     say!(out, "each piece tied {}", r.tie);
     say!(out, "");
     say!(

@@ -21,6 +21,8 @@ pub struct Takedown {
     pub device: f64,
     /// lower rigging points to move down to as the stem comes down, m
     pub lower: Vec<f64>,
+    /// the length of the lowering rope, when it is known, m
+    pub rope_length: Option<f64>,
     /// the slack left in the line when a piece is cut, m
     pub slack: f64,
     /// how far out from the stem the pieces hang, m, which swings the leg to them off
@@ -99,6 +101,7 @@ impl Takedown {
             reach: 0.0,
             tie: Tie::Balance,
             lower: Vec::new(),
+            rope_length: None,
             spar: None,
         })
     }
@@ -165,6 +168,15 @@ impl Takedown {
         };
         // the piece hangs below its tie as it swings down: by half its length tied at its
         // balance, by the rest of it tied near its butt and turned tip down
+        if let Some(have) = self.rope_length {
+            let need = self.rope_needed(point);
+            if have < need {
+                check.problems.push(format!(
+                    "the rope is {:.1} m short of lowering from {point:.1} m to the ground",
+                    need - have
+                ));
+            }
+        }
         let hangs = match self.tie {
             Tie::Balance => piece.length() / 2.0,
             Tie::Butt { .. } => piece.to - tie,
@@ -185,6 +197,13 @@ impl Takedown {
             spar,
             check,
         })
+    }
+
+    /// The rope it takes to lower from a rigging point to the ground: up from the device
+    /// to the point, down from it to the ground, and a tail for the wraps and the hand.
+    pub fn rope_needed(&self, point: f64) -> f64 {
+        let tail = 2.0 + self.setup.device.wraps * 0.4;
+        (point - self.device) + point + tail
     }
 
     /// Checks every piece, the top first.
