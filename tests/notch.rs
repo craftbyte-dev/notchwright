@@ -198,3 +198,20 @@ fn which_woods_split() {
     assert!(!species::lookup("scots pine").unwrap().splits());
     assert!(!species::lookup("willow").unwrap().splits());
 }
+
+#[test]
+fn a_hinge_tapered_for_a_side_lean() {
+    use notchwright::notch;
+    let p = Plan::new(Kind::OpenFace, 0.6, Rules::default()).unwrap();
+    // no side lean, no taper
+    assert_eq!(notch::tapered_hinge(&p, 0.0), (0.06, 0.06));
+    // weight 60 mm off a 600 mm stem: a fifth thicker one side and thinner the other
+    let (thick, thin) = notch::tapered_hinge(&p, -0.06);
+    assert!(close(thick, 0.072) && close(thin, 0.048));
+    // the taper stops at half as thick again
+    let (thick, thin) = notch::tapered_hinge(&p, 1.0);
+    assert!(close(thick, 0.09) && close(thin, 0.03));
+    // the two sides together are the hinge's thickness twice over
+    let (a, b) = notch::tapered_hinge(&p, 0.1);
+    assert!(close(a + b, 0.12));
+}

@@ -150,3 +150,21 @@ limbs = [{ name = "road limb", height = "10 m", diameter = "200 mm", length = "5
     assert_eq!(out.matches(" kg</text>").count(), rig.limbs.len() + 1);
     assert_eq!(rig.limb_shapes.len(), 1);
 }
+
+#[test]
+fn drawing_the_stump() {
+    use notchwright::notch::{Kind, Plan, Rules};
+    let p = Plan::new(Kind::OpenFace, 0.6, Rules::default()).unwrap();
+    let even = svg::stump(&p, 0.0).render(300.0);
+    assert!(
+        even.contains("<title>open face notch from above</title>"),
+        "{even}"
+    );
+    assert_eq!(even.matches(">60 mm</text>").count(), 2, "{even}");
+    // weight off to the right: thick on the left, thin on the right
+    let leaning = svg::stump(&p, 0.06).render(300.0);
+    assert!(
+        leaning.contains(">72 mm</text>") && leaning.contains(">48 mm</text>"),
+        "{leaning}"
+    );
+}

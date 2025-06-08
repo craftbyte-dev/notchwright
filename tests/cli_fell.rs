@@ -138,7 +138,7 @@ fn a_side_lean_tapers_the_hinge() {
     assert_eq!(r.code, cli::FINDINGS);
     assert!(
         r.out
-            .contains("to the right of the line; leave the hinge thicker on the left"),
+            .contains("to the right of the line; taper the hinge from 112 mm on the left to 37 mm on the right"),
         "{}",
         r.out
     );
@@ -305,4 +305,16 @@ fn a_longer_escape_wanted() {
     assert!(!run(&["fell", path.to_str().unwrap()])
         .out
         .contains("blocked"));
+}
+
+#[test]
+fn drawing_the_stump_from_the_command_line() {
+    let path = job_file("oak-stump.toml", OAK);
+    let r = run(&["draw", "--stump", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    assert!(r.out.contains("notch from above</title>"), "{}", r.out);
+    assert_eq!(
+        run(&["draw", "--stump", "--zone", path.to_str().unwrap()]).code,
+        cli::USAGE
+    );
 }

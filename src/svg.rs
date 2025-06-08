@@ -320,3 +320,46 @@ pub fn zone(fell: &crate::job::Fell, title: &str) -> Drawing {
     d.text(off(z.fall, z.reach * 1.05), &format!("{:03.0}", z.fall));
     d
 }
+
+/// The stump from above with the fall to the right: the notch's apex across the face, the
+/// hinge behind it, tapered when the weight stands `side` metres off the line, and the
+/// back cut coming in from behind.
+pub fn stump(plan: &crate::notch::Plan, side: f64) -> Drawing {
+    let p = plan;
+    let r = p.diameter / 2.0;
+    let mut d = Drawing::new(&format!("{} notch from above", p.kind.name()));
+    let ring: Vec<(f64, f64)> = (0..=72)
+        .map(|i| {
+            let a = (i as f64 * 5.0).to_radians();
+            (r * a.cos(), r * a.sin())
+        })
+        .collect();
+    d.polygon(&ring, "stem");
+    let apex = r - p.depth;
+    let chord = |x: f64| (r * r - x * x).max(0.0).sqrt();
+    let half = chord(apex);
+    d.line(&[(apex, -half), (apex, half)], "cut");
+    // the hinge strip behind the apex, thick where it holds against the lean
+    let (held, thinned) = crate::notch::tapered_hinge(p, side);
+    let (left, right) = if side > 0.0 {
+        (held, thinned)
+    } else {
+        (thinned, held)
+    };
+    d.polygon(
+        &[
+            (apex, half),
+            (apex - left, half),
+            (apex - right, -half),
+            (apex, -half),
+        ],
+        "crown",
+    );
+    let back = apex - left.max(right);
+    d.line(&[(-r, 0.0), (back, 0.0)], "cut");
+    let size = |v: f64| format!("{:.0} mm", v * 1000.0);
+    d.text((apex - left, half + 0.05 * p.diameter), &size(left));
+    d.text((apex - right, -half - 0.1 * p.diameter), &size(right));
+    d.text((r + 0.05 * p.diameter, 0.0), "fall");
+    d
+}

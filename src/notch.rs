@@ -234,3 +234,13 @@ pub fn back_cut(plan: &Plan, forward: f64, height: f64, splits: bool) -> BackCut
         BackCut::Straight
     }
 }
+
+/// The hinge tapered for a tree whose weight stands `side` metres off the line of fall:
+/// thicker on the side away from the lean, which holds it on line, and thinner on the
+/// side it leans to. The taper grows with the lean, to half as thick again and half as
+/// thin when the weight is a quarter of the diameter off the line or more. Returns the
+/// hinge's thickness on the side away from the lean and on the side towards it, m.
+pub fn tapered_hinge(plan: &Plan, side: f64) -> (f64, f64) {
+    let share = (side.abs() / plan.diameter * 2.0).min(0.5);
+    (plan.hinge * (1.0 + share), plan.hinge * (1.0 - share))
+}

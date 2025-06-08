@@ -529,9 +529,12 @@ pub fn tipping(job: &Job) -> Result<Vec<Said>> {
         } else {
             ("left", "right")
         };
+        let (held, thinned) = crate::notch::tapered_hinge(p, b.side);
         said.push(Said::note(format!(
-            "the weight is {} to the {lean} of the line; leave the hinge thicker on the {thick}",
-            metres(b.side.abs())
+            "the weight is {} to the {lean} of the line; taper the hinge from {} on the {thick} to {} on the {lean}",
+            metres(b.side.abs()),
+            millimetres(held),
+            millimetres(thinned)
         )));
     }
     if let crate::notch::BackCut::BoreAndStrap { strap } =

@@ -195,8 +195,11 @@ enum Command {
         #[arg(long, conflicts_with = "zone")]
         notch: bool,
         /// draw the felling zone in plan instead
-        #[arg(long)]
+        #[arg(long, conflicts_with = "stump")]
         zone: bool,
+        /// draw the stump from above, with the hinge tapered for any side lean
+        #[arg(long, conflicts_with = "notch")]
+        stump: bool,
     },
     /// Read job files and say what in them wants looking at
     Check {
@@ -385,17 +388,21 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             width,
             notch,
             zone,
+            stump,
         } => {
             let job = crate::job::read(&job)?;
             if width.is_nan() || width < 50.0 {
                 return Err(Error::Job(format!("a drawing {width} pixels wide")));
             }
-            let drawing = if notch || zone {
+            let drawing = if notch || zone || stump {
                 let fell = job.fell.as_ref().ok_or_else(|| {
                     Error::Job(format!("{}: the job has no [fell] section", job.name))
                 })?;
                 if zone {
                     crate::svg::zone(fell, &job.name)
+                } else if stump {
+                    let side = job.tree.balance(fell.bearing)?.side;
+                    crate::svg::stump(&fell.plan, side)
                 } else {
                     crate::svg::notch(&fell.plan)
                 }
