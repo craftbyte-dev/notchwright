@@ -445,6 +445,9 @@ pub struct PickReport {
     pub picked: Option<f64>,
     pub landed: Option<f64>,
     pub grade: &'static str,
+    /// the lightest sling that takes the piece choked, by its colour; None when no single
+    /// sling will
+    pub sling: Option<&'static str>,
 }
 
 /// Every piece of a job's crane plan graded against the chart.
@@ -466,6 +469,11 @@ pub fn picks(job: &Job) -> Result<Vec<PickReport>> {
             tonnes: at.tonnes,
             picked: at.percent,
             landed: land.and_then(|l| l.percent),
+            sling: crate::slings::lightest(
+                p.mass / 1000.0,
+                crate::slings::Hitch::Choker { angle: 120.0 },
+            )?
+            .map(|s| s.colour),
             grade: match grade {
                 crate::crane::Grade::Routine => "routine",
                 crate::crane::Grade::Critical => "critical",
@@ -610,4 +618,28 @@ pub fn tipping(job: &Job) -> Result<Vec<Said>> {
         }
     }
     Ok(said)
+}
+
+/// The crane picks as CSV rows, a heading first.
+pub fn pick_rows(picks: &[PickReport]) -> Vec<Vec<String>> {
+    let pct = |p: Option<f64>| p.map(|v| format!("{v:.1}")).unwrap_or_default();
+    let mut rows = vec![[
+        "from m", "to m", "mass kg", "pick t", "picked %", "landed %", "grade", "sling",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect::<Vec<_>>()];
+    for p in picks {
+        rows.push(vec![
+            format!("{:.2}", p.piece.from),
+            format!("{:.2}", p.piece.to),
+            format!("{:.1}", p.piece.mass),
+            format!("{:.3}", p.tonnes),
+            pct(p.picked),
+            pct(p.landed),
+            p.grade.to_string(),
+            p.sling.unwrap_or("none").to_string(),
+        ]);
+    }
+    rows
 }

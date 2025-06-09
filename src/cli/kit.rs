@@ -205,7 +205,7 @@ pub fn picks(out: &mut dyn Write, job: &crate::job::Job) -> Result<i32> {
     for p in &picks {
         say!(
             out,
-            "{:>5.1}-{:<5.1} {:>8} {:>8.2} {:>8} {:>8}  {}",
+            "{:>5.1}-{:<5.1} {:>8} {:>8.2} {:>8} {:>8}  {:<9} {}",
             p.piece.from,
             p.piece.to,
             units::kilograms(p.piece.mass),
@@ -216,7 +216,10 @@ pub fn picks(out: &mut dyn Write, job: &crate::job::Job) -> Result<i32> {
             } else {
                 "-".into()
             },
-            p.grade
+            p.grade,
+            p.sling
+                .map(|c| format!("{c} sling"))
+                .unwrap_or_else(|| "two slings".into())
         );
     }
     let bad = picks.iter().filter(|p| p.grade != "routine").count();

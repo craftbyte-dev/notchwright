@@ -80,3 +80,47 @@ fn pieces_from_the_rig() {
         .err
         .contains("no [crane] section"));
 }
+
+#[test]
+fn picks_as_json_and_csv() {
+    let path = job_file("oak-crane-json.toml", OAK);
+    let j = run(&["picks", "--json", path.to_str().unwrap()]);
+    assert_eq!(j.code, cli::FINDINGS);
+    let v: serde_json::Value = serde_json::from_str(&j.out).unwrap();
+    let all = v.as_array().unwrap();
+    assert_eq!(all.len(), 4);
+    assert_eq!(all[0]["grade"], "routine");
+    assert!(all[0]["landed"].is_null());
+    let c = run(&["picks", "--csv", path.to_str().unwrap()]);
+    let lines: Vec<&str> = c.out.lines().collect();
+    assert_eq!(
+        lines[0],
+        "from m,to m,mass kg,pick t,picked %,landed %,grade,sling"
+    );
+    assert_eq!(lines.len(), 5);
+    assert!(
+        lines[1].starts_with("16.00,20.00,") && lines[1].ends_with(",,routine,violet"),
+        "{}",
+        lines[1]
+    );
+    assert_eq!(
+        run(&["picks", "--json", "--csv", path.to_str().unwrap()]).code,
+        cli::USAGE
+    );
+}
+
+#[test]
+fn a_sling_for_each_pick() {
+    let path = job_file("oak-crane-slings.toml", OAK);
+    let j = notchwright::job::read(&path).unwrap();
+    let picks = notchwright::report::picks(&j).unwrap();
+    // the 70 kg top in a violet; the 1.4 t butt log choked wants a green
+    assert_eq!(picks[0].sling, Some("violet"));
+    assert_eq!(picks[3].sling, Some("green"));
+    let r = run(&["picks", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("violet sling") && r.out.contains("green sling"),
+        "{}",
+        r.out
+    );
+}

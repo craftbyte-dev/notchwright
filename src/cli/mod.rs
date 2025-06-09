@@ -246,6 +246,12 @@ enum Command {
     Picks {
         /// the job file
         job: std::path::PathBuf,
+        /// write the picks as JSON
+        #[arg(long, conflicts_with = "csv")]
+        json: bool,
+        /// write the picks as CSV
+        #[arg(long)]
+        csv: bool,
     },
     /// The longest pieces the rig takes, cut from the top down
     Plan {
@@ -421,7 +427,21 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             Ok(OK)
         }
         Command::Check { jobs, quiet, json } => check::run(out, &jobs, quiet, json),
-        Command::Picks { job } => kit::picks(out, &crate::job::read(&job)?),
+        Command::Picks { job, json, csv } => {
+            let job = crate::job::read(&job)?;
+            if json || csv {
+                let picks = crate::report::picks(&job)?;
+                if json {
+                    say!(out, "{}", crate::report::json(&picks)?);
+                } else {
+                    let text = crate::report::csv(&crate::report::pick_rows(&picks));
+                    write!(out, "{text}").map_err(|e| Error::Io(e.to_string()))?;
+                }
+                let routine = picks.iter().all(|p| p.grade == "routine");
+                return Ok(if routine { OK } else { FINDINGS });
+            }
+            kit::picks(out, &job)
+        }
         Command::Plan {
             job,
             shortest,
