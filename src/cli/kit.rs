@@ -1,6 +1,6 @@
 //! The kit commands: what a pulley system gives and what a sling takes.
 
-use super::{FINDINGS, OK};
+use super::{emit, Format, FINDINGS, OK};
 use crate::crane;
 use crate::error::{Error, Result};
 use crate::pulleys::System;
@@ -186,8 +186,16 @@ pub fn speedline(
     }
 }
 
-pub fn picks(out: &mut dyn Write, job: &crate::job::Job) -> Result<i32> {
+pub fn picks(out: &mut dyn Write, job: &crate::job::Job, format: Format) -> Result<i32> {
     let picks = crate::report::picks(job)?;
+    if format != Format::Text {
+        match format {
+            Format::Json => say!(out, "{}", crate::report::json(&picks)?),
+            _ => emit(out, &crate::report::csv(&crate::report::pick_rows(&picks)))?,
+        }
+        let routine = picks.iter().all(|p| p.grade == "routine");
+        return Ok(if routine { OK } else { FINDINGS });
+    }
     let pct = |p: Option<f64>| {
         p.map(|v| format!("{v:.0}%"))
             .unwrap_or_else(|| "beyond".into())

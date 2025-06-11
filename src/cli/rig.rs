@@ -1,14 +1,22 @@
 //! `notchwright rig job.toml`: each piece of a takedown checked against the lowering rig.
 
-use super::{FINDINGS, OK};
+use super::{emit, Format, FINDINGS, OK};
 use crate::error::{Error, Result};
 use crate::job::Job;
 use crate::report;
 use crate::units::{kilograms, kilonewtons, metres};
 use std::io::Write;
 
-pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
+pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
     let r = report::rig(job)?;
+    match format {
+        Format::Json => say!(out, "{}", report::json(&r)?),
+        Format::Csv => emit(out, &report::csv(&report::rig_rows(&r)))?,
+        Format::Text => {}
+    }
+    if format != Format::Text {
+        return Ok(if r.failures == 0 { OK } else { FINDINGS });
+    }
     say!(out, "{}", r.name);
     say!(
         out,

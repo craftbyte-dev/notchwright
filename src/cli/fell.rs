@@ -1,7 +1,7 @@
 //! `notchwright fell job.toml`: the notch, the hinge and the back cut, where the tree can
 //! land, what is in its way and where to step back to.
 
-use super::{FINDINGS, OK};
+use super::{Format, FINDINGS, OK};
 use crate::error::{Error, Result};
 use crate::job::Job;
 use crate::units::{self, millimetres};
@@ -16,7 +16,13 @@ pub fn compass(b: f64) -> String {
     format!("{:03.0} {}", b.round() % 360.0, POINTS[i])
 }
 
-pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
+pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
+    if format != Format::Text {
+        let r = crate::report::fell(job)?;
+        say!(out, "{}", crate::report::json(&r)?);
+        let quiet = r.in_the_way.is_empty() && r.warnings.is_empty() && r.notes.is_empty();
+        return Ok(if quiet { OK } else { FINDINGS });
+    }
     let fell = job
         .fell
         .as_ref()

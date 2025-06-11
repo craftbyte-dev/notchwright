@@ -14,7 +14,35 @@ macro_rules! say {
     };
 }
 
+/// How a command writes what it found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Format {
+    Text,
+    Json,
+    Csv,
+}
+
+impl Format {
+    fn of(json: bool, csv: bool) -> Format {
+        match (json, csv) {
+            (true, _) => Format::Json,
+            (_, true) => Format::Csv,
+            _ => Format::Text,
+        }
+    }
+}
+
+/// Writes text as it is, a broken pipe an error like any other.
+pub(crate) fn emit(out: &mut dyn Write, text: &str) -> Result<()> {
+    write!(out, "{text}").map_err(|e| Error::Io(e.to_string()))
+}
+
+fn read(path: &std::path::Path) -> Result<crate::job::Job> {
+    crate::job::read(path)
+}
+
 mod check;
+mod draw;
 mod fell;
 mod kit;
 mod new;
@@ -347,47 +375,9 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             away,
         ),
         Command::Species { name, json } => species_list(out, name.as_deref(), json),
-        Command::Fell { job, json } => {
-            let job = crate::job::read(&job)?;
-            if json {
-                let r = crate::report::fell(&job)?;
-                say!(out, "{}", crate::report::json(&r)?);
-                return Ok(
-                    if r.in_the_way.is_empty() && r.warnings.is_empty() && r.notes.is_empty() {
-                        OK
-                    } else {
-                        FINDINGS
-                    },
-                );
-            }
-            fell::run(out, &job)
-        }
-        Command::Weigh { job, json } => {
-            let job = crate::job::read(&job)?;
-            if json {
-                say!(
-                    out,
-                    "{}",
-                    crate::report::json(&crate::report::weigh(&job)?)?
-                );
-                return Ok(OK);
-            }
-            weigh::run(out, &job)
-        }
-        Command::Rig { job, json, csv } => {
-            let job = crate::job::read(&job)?;
-            if json || csv {
-                let r = crate::report::rig(&job)?;
-                if json {
-                    say!(out, "{}", crate::report::json(&r)?);
-                } else {
-                    write!(out, "{}", crate::report::csv(&crate::report::rig_rows(&r)))
-                        .map_err(|e| Error::Io(e.to_string()))?;
-                }
-                return Ok(if r.failures == 0 { OK } else { FINDINGS });
-            }
-            rig::run(out, &job)
-        }
+        Command::Fell { job, json } => fell::run(out, &read(&job)?, Format::of(json, false)),
+        Command::Weigh { job, json } => weigh::run(out, &read(&job)?, Format::of(json, false)),
+        Command::Rig { job, json, csv } => rig::run(out, &read(&job)?, Format::of(json, csv)),
         Command::Draw {
             job,
             output,
@@ -396,64 +386,22 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             zone,
             stump,
         } => {
-            let job = crate::job::read(&job)?;
-            if width.is_nan() || width < 50.0 {
-                return Err(Error::Job(format!("a drawing {width} pixels wide")));
-            }
-            let drawing = if notch || zone || stump {
-                let fell = job.fell.as_ref().ok_or_else(|| {
-                    Error::Job(format!("{}: the job has no [fell] section", job.name))
-                })?;
-                if zone {
-                    crate::svg::zone(fell, &job.name)
-                } else if stump {
-                    let side = job.tree.balance(fell.bearing)?.side;
-                    crate::svg::stump(&fell.plan, side)
-                } else {
-                    crate::svg::notch(&fell.plan)
-                }
-            } else {
-                crate::svg::takedown(&job)
+            let view = match (notch, zone, stump) {
+                (true, _, _) => draw::View::Notch,
+                (_, true, _) => draw::View::Zone,
+                (_, _, true) => draw::View::Stump,
+                _ => draw::View::Takedown,
             };
-            let svg = drawing.render(width);
-            match output {
-                Some(path) => {
-                    std::fs::write(&path, svg)
-                        .map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
-                    say!(out, "wrote {}", path.display());
-                }
-                None => write!(out, "{svg}").map_err(|e| Error::Io(e.to_string()))?,
-            }
-            Ok(OK)
+            draw::run(out, &read(&job)?, view, width, output.as_deref())
         }
         Command::Check { jobs, quiet, json } => check::run(out, &jobs, quiet, json),
-        Command::Picks { job, json, csv } => {
-            let job = crate::job::read(&job)?;
-            if json || csv {
-                let picks = crate::report::picks(&job)?;
-                if json {
-                    say!(out, "{}", crate::report::json(&picks)?);
-                } else {
-                    let text = crate::report::csv(&crate::report::pick_rows(&picks));
-                    write!(out, "{text}").map_err(|e| Error::Io(e.to_string()))?;
-                }
-                let routine = picks.iter().all(|p| p.grade == "routine");
-                return Ok(if routine { OK } else { FINDINGS });
-            }
-            kit::picks(out, &job)
-        }
+        Command::Picks { job, json, csv } => kit::picks(out, &read(&job)?, Format::of(json, csv)),
         Command::Plan {
             job,
             shortest,
             longest,
             down_to,
-        } => rig::plan(
-            out,
-            &crate::job::read(&job)?,
-            &shortest,
-            &longest,
-            down_to.as_deref(),
-        ),
+        } => rig::plan(out, &read(&job)?, &shortest, &longest, down_to.as_deref()),
         Command::New {
             name,
             species,
@@ -474,9 +422,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             },
             output.as_deref(),
         ),
-        Command::Report { job, output } => {
-            sheet::run(out, &crate::job::read(&job)?, output.as_deref())
-        }
+        Command::Report { job, output } => sheet::run(out, &read(&job)?, output.as_deref()),
         Command::Ropes { json } => tables::ropes(out, json),
         Command::Decay { diameter, cavity } => tables::decay(out, &diameter, &cavity),
         Command::Convert { quantity, to } => tables::convert(out, &quantity, &to),

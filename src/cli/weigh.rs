@@ -1,15 +1,19 @@
 //! `notchwright weigh job.toml`: what the tree weighs, where its weight acts and, when
 //! the job is to be rigged down, what each piece weighs.
 
-use super::OK;
+use super::{Format, OK};
 use crate::error::{Error, Result};
 use crate::job::Job;
 use crate::report;
 use crate::units::{self, kilograms, metres, millimetres};
 use std::io::Write;
 
-pub fn run(out: &mut dyn Write, job: &Job) -> Result<i32> {
+pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
     let r = report::weigh(job)?;
+    if format != Format::Text {
+        say!(out, "{}", report::json(&r)?);
+        return Ok(OK);
+    }
     let t = &job.tree;
     say!(out, "{}", r.name);
     say!(

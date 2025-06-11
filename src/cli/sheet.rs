@@ -1,7 +1,7 @@
 //! `notchwright report job.toml`: the whole job as a Markdown sheet, to print and take to
 //! the tree or keep with the job's records.
 
-use super::{FINDINGS, OK};
+use super::{emit, FINDINGS, OK};
 use crate::error::{Error, Result};
 use crate::job::Job;
 use crate::report;
@@ -163,7 +163,7 @@ pub fn run(out: &mut dyn Write, job: &Job, output: Option<&std::path::Path>) -> 
                 .map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
             say!(out, "wrote {}", path.display());
         }
-        None => write!(out, "{text}").map_err(|e| Error::Io(e.to_string()))?,
+        None => emit(out, &text)?,
     }
     Ok(if notes.is_empty() { OK } else { FINDINGS })
 }

@@ -1,7 +1,7 @@
 //! `notchwright new`: a job file to start from, filled in with what is known and read
 //! back before it is written, so it always reads.
 
-use super::OK;
+use super::{emit, OK};
 use crate::error::{Error, Result};
 use crate::job;
 use std::io::Write;
@@ -54,7 +54,7 @@ pub fn run(out: &mut dyn Write, a: NewArgs, output: Option<&std::path::Path>) ->
             std::fs::write(path, &t).map_err(|e| Error::Io(format!("{}: {e}", path.display())))?;
             say!(out, "wrote {}", path.display());
         }
-        None => write!(out, "{t}").map_err(|e| Error::Io(e.to_string()))?,
+        None => emit(out, &t)?,
     }
     Ok(OK)
 }
