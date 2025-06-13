@@ -213,3 +213,112 @@ fn quantities_are_read_or_refused_but_never_panic() {
         }
     }
 }
+
+#[test]
+fn limb_pieces_add_up_to_the_limb() {
+    use notchwright::limbs::Limb;
+    let mut rng = Rng(0x5eed_0007);
+    for _ in 0..300 {
+        let l = Limb {
+            name: "limb".into(),
+            height: rng.float(3.0, 20.0),
+            diameter: rng.float(0.05, 0.6),
+            length: rng.float(0.5, 12.0),
+            rise: rng.float(-40.0, 60.0),
+        };
+        let piece = rng.float(0.3, 3.0);
+        let sp = rng.pick(species::ALL);
+        let ps = l.cut(sp, Moisture::Green, piece).unwrap();
+        let total: f64 = ps.iter().map(|p| p.piece.volume).sum();
+        let whole = notchwright::volume::frustum(0.0, l.diameter, l.length);
+        assert!((total - whole).abs() <= 1e-9 * whole, "{total} {whole}");
+        // pieces run tip first, end to end, none shorter than half a piece but the last
+        // when the limb is shorter than one
+        assert!((ps[0].far - l.length).abs() < 1e-12 && ps.last().unwrap().near == 0.0);
+        for w in ps.windows(2) {
+            assert!((w[0].near - w[1].far).abs() < 1e-12);
+        }
+        for p in &ps[..ps.len() - 1] {
+            assert!(p.far - p.near <= piece + 1e-9);
+        }
+        if l.length >= piece {
+            let last = ps.last().unwrap();
+            assert!(last.far - last.near >= piece / 2.0 - 1e-9, "{last:?}");
+        }
+        assert!(ps
+            .windows(2)
+            .all(|w| w[0].reach > w[1].reach || (l.rise.abs() >= 89.0)));
+    }
+}
+
+#[test]
+fn every_planned_piece_is_within_the_rig() {
+    let mut rng = Rng(0x5eed_0008);
+    for _ in 0..25 {
+        let height = rng.float(10.0, 25.0);
+        let text = format!(
+            "[tree]\nspecies = \"{}\"\ndbh = \"{:.0} mm\"\nheight = \"{height:.1} m\"\n[rig]\nrope = \"{}\"\npoint = \"{:.1} m\"\nfactor = {}\ncuts = [\"{:.1} m\"]\n",
+            rng.pick(species::ALL).name,
+            rng.float(200.0, 700.0),
+            rng.pick(&["db12", "db16", "db19", "ny16"]),
+            height * rng.float(0.5, 0.85),
+            rng.pick(&[5.0, 7.0, 10.0]),
+            height - 1.0
+        );
+        let j = notchwright::job::parse(&text, "random.toml").unwrap();
+        let r = j.rig.as_ref().unwrap();
+        let plan = notchwright::takedown::plan(
+            &r.takedown,
+            &j.tree.stem,
+            j.tree.species,
+            j.tree.moisture,
+            0.4,
+            3.0,
+            4.0,
+        )
+        .unwrap();
+        assert!(plan.steps.iter().all(|s| s.check.ok()), "{text}");
+        assert!(plan.cuts.windows(2).all(|w| w[0] > w[1]));
+        if plan.stuck.is_none() {
+            assert!((plan.cuts.last().unwrap() - 4.0).abs() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn a_speedline_sags_alike_either_side_of_its_middle() {
+    use notchwright::speedline::Line;
+    let mut rng = Rng(0x5eed_0009);
+    for _ in 0..100 {
+        let line = Line {
+            rope: rng.pick(rope::ALL),
+            span: rng.float(10.0, 60.0),
+            fall: rng.float(0.0, 20.0),
+            pretension: rng.float(0.0, 5.0),
+        };
+        let m = rng.float(10.0, 200.0);
+        let at = rng.float(0.05, 0.45);
+        let a = line.sag(m, at).unwrap();
+        let b = line.sag(m, 1.0 - at).unwrap();
+        assert!(
+            (a.sag - b.sag).abs() <= 1e-6 * a.sag.max(1e-6),
+            "{a:?} {b:?}"
+        );
+        assert!((a.tension - b.tension).abs() <= 1e-6 * a.tension);
+        assert!(a.tension >= line.pretension);
+    }
+}
+
+#[test]
+fn a_bigger_cavity_always_loses_more() {
+    use notchwright::decay::Section;
+    let mut rng = Rng(0x5eed_000a);
+    for _ in 0..500 {
+        let d = rng.float(0.1, 2.0);
+        let c1 = rng.float(0.0, d * 0.99);
+        let c2 = rng.float(c1, d * 0.99);
+        let (a, b) = (Section::new(d, c1).unwrap(), Section::new(d, c2).unwrap());
+        assert!(b.loss() >= a.loss() && b.t_over_r() <= a.t_over_r());
+        assert!((0.0..1.0).contains(&b.loss()));
+    }
+}
