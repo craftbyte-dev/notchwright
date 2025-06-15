@@ -105,7 +105,10 @@ pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
         compass(z.escape[0]),
         compass(z.escape[1])
     );
-    for note in crate::report::escape_notes(job) {
+    for note in crate::report::escape_notes(job)
+        .into_iter()
+        .chain(crate::zone::slope_notes(fell.slope))
+    {
         say!(out, "note: {note}");
         findings += 1;
     }

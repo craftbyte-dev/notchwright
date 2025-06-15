@@ -141,6 +141,7 @@ pub fn fell(job: &Job) -> Result<FellReport> {
             .filter(|s| s.note)
             .map(|s| s.text)
             .chain(escape_notes(job))
+            .chain(crate::zone::slope_notes(f.slope))
             .collect(),
         strap: match crate::notch::back_cut(
             p,

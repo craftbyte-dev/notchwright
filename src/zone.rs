@@ -162,3 +162,36 @@ impl Zone {
             .collect()
     }
 }
+
+/// The slope past which a felled stem may slide or roll downhill, or kick back off the
+/// stump uphill, degrees.
+pub const STEEP: f64 = 10.0;
+
+impl Zone {
+    /// The zone on ground that falls `slope` degrees along the line of fall, downhill
+    /// positive: felled downhill a stem can slide and roll, so the ring everyone keeps
+    /// outside grows by a tree length for every thirty degrees of slope.
+    pub fn on_slope(&self, slope: f64) -> Zone {
+        let mut z = self.clone();
+        if slope > 0.0 {
+            z.keep_off += self.reach * slope / 30.0;
+        }
+        z
+    }
+}
+
+/// What a slope along the line of fall asks of the feller, downhill positive.
+pub fn slope_notes(slope: f64) -> Vec<String> {
+    if slope > STEEP {
+        vec![format!(
+            "felled {slope:.0} deg downhill the stem may slide or roll; keep everyone off the slope below it"
+        )]
+    } else if slope < -STEEP {
+        vec![format!(
+            "felled {:.0} deg uphill the butt may kick back off the stump; stand well to the side as it goes",
+            -slope
+        )]
+    } else {
+        Vec::new()
+    }
+}

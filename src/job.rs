@@ -122,6 +122,8 @@ pub struct FellIn {
     pub pull: Option<PullIn>,
     /// how far along each escape route the feller must get clear
     pub escape_clear: Option<String>,
+    /// how the ground falls along the line of fall, downhill positive
+    pub slope: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -222,6 +224,8 @@ pub struct Fell {
     pub pull: Option<PullLine>,
     /// how far along each escape route must be clear, m
     pub escape_clear: f64,
+    /// the ground's fall along the line of fall, degrees, downhill positive
+    pub slope: f64,
 }
 
 /// The job as read and checked.
@@ -396,6 +400,13 @@ impl FellIn {
             self.error.unwrap_or(10.0),
         )
         .map_err(|e| field("fell", e))?;
+        let slope = optional("fell.slope", &self.slope, Kind::Angle, 0.0)?;
+        if slope.abs() >= 60.0 {
+            return Err(Error::Job(format!(
+                "fell.slope: a slope of {slope} degrees"
+            )));
+        }
+        let zone = zone.on_slope(slope);
         let mut targets = Vec::new();
         for (i, t) in self.targets.iter().flatten().enumerate() {
             targets.push(Target {
@@ -436,6 +447,7 @@ impl FellIn {
                 Kind::Length,
                 crate::zone::ESCAPE,
             )?,
+            slope: optional("fell.slope", &self.slope, Kind::Angle, 0.0)?,
         })
     }
 }

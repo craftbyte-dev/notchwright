@@ -102,3 +102,15 @@ fn something_in_the_way_of_an_escape() {
     // asked to get further clear, the hedge is in the way too
     assert_eq!(z.blocking(0, &all, 20.0).len(), 2);
 }
+
+#[test]
+fn felling_on_a_slope() {
+    let z = Zone::new(90.0, 20.0, 8.0, 10.0).unwrap();
+    // fifteen degrees downhill adds half the reach to the ring
+    assert_eq!(z.on_slope(15.0).keep_off, 40.0 + 12.0);
+    assert_eq!(z.on_slope(-15.0).keep_off, 40.0);
+    assert_eq!(z.on_slope(0.0), z);
+    assert!(zone::slope_notes(15.0)[0].contains("slide or roll"));
+    assert!(zone::slope_notes(-15.0)[0].contains("kick back off the stump"));
+    assert!(zone::slope_notes(8.0).is_empty() && zone::slope_notes(-8.0).is_empty());
+}

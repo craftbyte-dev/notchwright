@@ -318,3 +318,32 @@ fn drawing_the_stump_from_the_command_line() {
         cli::USAGE
     );
 }
+
+#[test]
+fn felled_down_a_bank() {
+    let text = OAK.replace("bearing = 90", "bearing = 90\nslope = \"18 deg\"");
+    let path = job_file("oak-slope.toml", &text);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::FINDINGS);
+    assert!(
+        r.out
+            .contains("note: felled 18 deg downhill the stem may slide or roll"),
+        "{}",
+        r.out
+    );
+    assert!(
+        !r.out.contains("everyone else stays 42.00 m off"),
+        "{}",
+        r.out
+    );
+    let up = OAK.replace("bearing = 90", "bearing = 90\nslope = \"-14 deg\"");
+    let path = job_file("oak-uphill.toml", &up);
+    assert!(run(&["check", path.to_str().unwrap()])
+        .out
+        .contains("kick back off the stump"));
+    let cliff = OAK.replace("bearing = 90", "bearing = 90\nslope = \"70 deg\"");
+    assert!(notchwright::job::parse(&cliff, "oak.toml")
+        .unwrap_err()
+        .to_string()
+        .contains("fell.slope"));
+}
