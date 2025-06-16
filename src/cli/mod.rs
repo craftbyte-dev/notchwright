@@ -266,6 +266,12 @@ enum Command {
         /// the height of a rigging point, for a [rig] section
         #[arg(long)]
         rig: Option<String>,
+        /// a crane's chart as radius:tonnes pairs, for a [crane] section
+        #[arg(long, requires = "radius")]
+        crane: Option<String>,
+        /// the radius the crane picks at
+        #[arg(long)]
+        radius: Option<String>,
         /// write to this file, which must not be there already
         #[arg(short, long)]
         output: Option<std::path::PathBuf>,
@@ -409,6 +415,8 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
             height,
             bearing,
             rig,
+            crane,
+            radius,
             output,
         } => new::run(
             out,
@@ -419,6 +427,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
                 height: &height,
                 bearing,
                 rig: rig.as_deref(),
+                crane: crane.as_deref().zip(radius.as_deref()),
             },
             output.as_deref(),
         ),

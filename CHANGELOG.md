@@ -1,5 +1,19 @@
 # Changes
 
+## 0.3.0
+
+- `decay` and a `cavity` on the tree: a hollow stem judged by its sound shell, and a
+  warning when the hinge would be cut into the rot.
+- A `slope` along the line of fall: a wider ring below a tree felled downhill, and a
+  warning of kickback felling up one.
+- Anything near an escape route is flagged, over a distance a job can set.
+- The tapered hinge for a side lean is sized, and `draw --stump` shows it from above.
+- `draw --zone` draws the felling zone in plan; the takedown drawing shows the limbs with
+  their cuts and weights.
+- The rope is checked long enough to lower from the top point to the ground.
+- `picks` writes JSON and CSV, and names the lightest sling for each pick.
+- `new` can start a `[crane]` section, and lists the newer options in its comments.
+
 ## 0.2.0
 
 The takedown:

@@ -104,3 +104,77 @@ fn writing_a_new_file() {
     assert_eq!(w.code, cli::OK, "{}", w.err);
     assert!(notchwright::job::read(&fresh).is_ok());
 }
+
+#[test]
+fn a_new_job_for_a_crane() {
+    let r = run(&[
+        "new",
+        "--species",
+        "douglas fir",
+        "--dbh",
+        "700mm",
+        "--height",
+        "25m",
+        "--crane",
+        "6:12, 12:6, 18:3.5",
+        "--radius",
+        "10m",
+    ]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    let j = notchwright::job::parse(&r.out, "new.toml").unwrap();
+    let c = j.crane.unwrap();
+    assert_eq!((c.radius, c.rigging, c.pieces.len()), (10.0, 150.0, 3));
+    // with a rig the crane takes the rig's pieces, so gives no cuts of its own
+    let both = run(&[
+        "new",
+        "--species",
+        "oak",
+        "--dbh",
+        "600mm",
+        "--height",
+        "18m",
+        "--rig",
+        "14m",
+        "--crane",
+        "6:12",
+        "--radius",
+        "5m",
+    ]);
+    let j = notchwright::job::parse(&both.out, "new.toml").unwrap();
+    assert_eq!(j.crane.unwrap().pieces, j.rig.unwrap().pieces);
+    // a chart with no radius is refused before anything is written
+    assert_eq!(
+        run(&[
+            "new",
+            "--species",
+            "oak",
+            "--dbh",
+            "600mm",
+            "--height",
+            "18m",
+            "--crane",
+            "6:12"
+        ])
+        .code,
+        cli::USAGE
+    );
+    // and the commented options all read when they are taken out of their comments
+    let full = run(&[
+        "new",
+        "--species",
+        "oak",
+        "--dbh",
+        "600mm",
+        "--height",
+        "18m",
+        "--bearing",
+        "90",
+        "--rig",
+        "14m",
+    ]);
+    let uncommented = full.out.replace("# ", "");
+    assert!(
+        notchwright::job::parse(&uncommented, "full.toml").is_ok(),
+        "{uncommented}"
+    );
+}

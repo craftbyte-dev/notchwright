@@ -13,13 +13,15 @@ pub struct NewArgs<'a> {
     pub height: &'a str,
     pub bearing: Option<f64>,
     pub rig: Option<&'a str>,
+    /// a crane's chart, for a [crane] section picking at a radius
+    pub crane: Option<(&'a str, &'a str)>,
 }
 
 /// The text of a starting job.
 pub fn text(a: &NewArgs) -> String {
     let quote = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""));
     let mut t = format!(
-        "name = {}\n\n[tree]\nspecies = {}\ndbh = {}\nheight = {}\n# lean = \"3 deg\"\n# lean_bearing = 180\n",
+        "name = {}\n\n[tree]\nspecies = {}\ndbh = {}\nheight = {}\n# lean = \"3 deg\"\n# lean_bearing = 180\n# cavity = \"200 mm\"\n",
         quote(a.name),
         quote(a.species),
         quote(a.dbh),
@@ -27,13 +29,25 @@ pub fn text(a: &NewArgs) -> String {
     );
     if let Some(b) = a.bearing {
         t.push_str(&format!(
-            "\n[fell]\nbearing = {b}\nnotch = \"open face\"\n# targets = [{{ name = \"shed\", bearing = 100, distance = \"15 m\", width = \"3 m\" }}]\n"
+            "\n[fell]\nbearing = {b}\nnotch = \"open face\"\n# targets = [{{ name = \"shed\", bearing = 100, distance = \"15 m\", width = \"3 m\" }}]\n# slope = \"10 deg\"\n# escape_clear = \"6 m\"\n"
         ));
     }
     if let Some(point) = a.rig {
         t.push_str(&format!(
-            "\n[rig]\nrope = \"db16\"\nknots = [\"running bowline\"]\npoint = {}\npiece_length = \"2 m\"\n# tie = \"butt\"\n# let_run = true\n",
+            "\n[rig]\nrope = \"db16\"\nknots = [\"running bowline\"]\npoint = {}\npiece_length = \"2 m\"\n# tie = \"butt\"\n# let_run = true\n# rope_length = \"45 m\"\n# block_wll = \"40 kN\"\n",
             quote(point)
+        ));
+    }
+    if let Some((chart, radius)) = a.crane {
+        let cuts = if a.rig.is_some() {
+            String::new()
+        } else {
+            "cuts = [\"12 m\", \"8 m\", \"4 m\"]\n".to_string()
+        };
+        t.push_str(&format!(
+            "\n[crane]\nchart = {}\nradius = {}\n# land = \"18 m\"\nrigging = \"150 kg\"\n{cuts}",
+            quote(chart),
+            quote(radius)
         ));
     }
     t

@@ -99,7 +99,7 @@ fn usage_and_failures() {
     let version = run(&["--version"]);
     assert_eq!(
         (version.code, version.out.trim()),
-        (cli::OK, "notchwright 0.2.0")
+        (cli::OK, "notchwright 0.3.0")
     );
     let missing = run(&["height", "--distance", "20m"]);
     assert_eq!(missing.code, cli::USAGE);

@@ -68,13 +68,15 @@ line and column it is on.
 | `plan` | the longest pieces the rig takes, cut from the top down |
 | `picks` | each piece of a crane plan against the chart, picked and landed |
 | `check`, `report` | many jobs at once, and a Markdown job sheet |
-| `draw` | the takedown in elevation, or the notch at the stump, as SVG |
+| `draw` | the takedown in elevation with its limbs, the notch side on (`--notch`), the stump from above (`--stump`) or the felling zone in plan (`--zone`), as SVG |
 | `height`, `shadow` | height from a clinometer, or from shadows |
+| `decay` | the strength a hollow stem has lost, and whether its shell is under Mattheck's line |
 | `shock`, `pulley`, `sling`, `crane`, `speedline` | one-off calculations without a job |
 | `ropes`, `knots`, `species`, `convert` | the tables behind them, and units |
 | `new` | a job file to start from |
 
-`fell`, `weigh`, `rig` and `check` take `--json`; `rig` takes `--csv`.
+`fell`, `weigh`, `rig`, `picks`, `check`, `ropes` and `species` take `--json`; `rig` and
+`picks` take `--csv`.
 
 ## Exit codes
 
@@ -95,6 +97,11 @@ line and column it is on.
 - Friction round the device and the redirect follows the capstan equation.
 - The spar is checked as a cantilever under the side pull on the rigging point, against the
   green wood's bending strength over three.
+- A hollow stem keeps one less the cube of its cavity's share of the diameter of its
+  bending strength; under a sound shell of three tenths of the radius it is likely to fail,
+  and a hinge cut into the rot will not steer the tree.
+- Felled downhill a stem may slide, so the ring everyone keeps outside grows with the
+  slope; felled uphill the butt may kick back.
 - Ropes, knots and slings carry typical figures from makers' sheets and pull tests, not
   any one maker's product.
 
