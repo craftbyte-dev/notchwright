@@ -644,3 +644,51 @@ pub fn pick_rows(picks: &[PickReport]) -> Vec<Vec<String>> {
     }
     rows
 }
+
+/// The greatest pull on each rigging point a takedown used, highest point first.
+pub fn worst_by_point(r: &RigReport) -> Vec<(f64, f64)> {
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for s in &r.steps {
+        match out
+            .iter_mut()
+            .find(|(p, _)| (*p - s.point_height).abs() < 1e-9)
+        {
+            Some(entry) => entry.1 = entry.1.max(s.point),
+            None => out.push((s.point_height, s.point)),
+        }
+    }
+    out.sort_by(|a, b| b.0.total_cmp(&a.0));
+    out
+}
+
+/// The tree's pieces as CSV rows, stem then limbs, a heading first.
+pub fn piece_rows(w: &WeighReport) -> Vec<Vec<String>> {
+    let mut rows = vec![[
+        "piece of",
+        "from m",
+        "to m",
+        "butt mm",
+        "tip mm",
+        "volume m3",
+        "mass kg",
+        "balance m",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect::<Vec<_>>()];
+    let stem = w.pieces.iter().map(|p| ("stem".to_string(), p));
+    let limbs = w.limbs.iter().map(|(l, p)| (l.clone(), p));
+    for (label, p) in stem.chain(limbs) {
+        rows.push(vec![
+            label,
+            format!("{:.2}", p.from),
+            format!("{:.2}", p.to),
+            format!("{:.0}", p.butt * 1000.0),
+            format!("{:.0}", p.tip * 1000.0),
+            format!("{:.4}", p.volume),
+            format!("{:.1}", p.mass),
+            format!("{:.2}", p.balance),
+        ]);
+    }
+    rows
+}

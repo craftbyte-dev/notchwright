@@ -10,9 +10,16 @@ use std::io::Write;
 
 pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
     let r = report::weigh(job)?;
-    if format != Format::Text {
-        say!(out, "{}", report::json(&r)?);
-        return Ok(OK);
+    match format {
+        Format::Json => {
+            say!(out, "{}", report::json(&r)?);
+            return Ok(OK);
+        }
+        Format::Csv => {
+            super::emit(out, &report::csv(&report::piece_rows(&r)))?;
+            return Ok(OK);
+        }
+        Format::Text => {}
     }
     let t = &job.tree;
     say!(out, "{}", r.name);

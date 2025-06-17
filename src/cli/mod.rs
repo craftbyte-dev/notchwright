@@ -110,8 +110,11 @@ enum Command {
         /// the job file
         job: std::path::PathBuf,
         /// write the weights as JSON
-        #[arg(long)]
+        #[arg(long, conflicts_with = "csv")]
         json: bool,
+        /// write the pieces as CSV
+        #[arg(long)]
+        csv: bool,
     },
     /// Each piece of a takedown checked against the lowering rig
     Rig {
@@ -382,7 +385,7 @@ fn dispatch(command: Command, out: &mut dyn Write) -> Result<i32> {
         ),
         Command::Species { name, json } => species_list(out, name.as_deref(), json),
         Command::Fell { job, json } => fell::run(out, &read(&job)?, Format::of(json, false)),
-        Command::Weigh { job, json } => weigh::run(out, &read(&job)?, Format::of(json, false)),
+        Command::Weigh { job, json, csv } => weigh::run(out, &read(&job)?, Format::of(json, csv)),
         Command::Rig { job, json, csv } => rig::run(out, &read(&job)?, Format::of(json, csv)),
         Command::Draw {
             job,

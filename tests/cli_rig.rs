@@ -294,3 +294,29 @@ fn the_rope_it_takes() {
         r.out
     );
 }
+
+#[test]
+fn each_rigging_point_s_worst() {
+    let text = ASH.replace(
+        r#"point = "12 m""#,
+        "point = \"16 m\"\nlower_points = [\"11 m\"]",
+    );
+    let path = job_file("ash-per-point.toml", &text);
+    let r = run(&["rig", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("the rigging point at 16.00 m takes up to"),
+        "{}",
+        r.out
+    );
+    assert!(
+        r.out.contains("the rigging point at 11.00 m takes up to"),
+        "{}",
+        r.out
+    );
+    let j = notchwright::job::read(&path).unwrap();
+    let rep = notchwright::report::rig(&j).unwrap();
+    let per = notchwright::report::worst_by_point(&rep);
+    assert_eq!(per.len(), 2);
+    assert_eq!(per[0].0, 16.0);
+    assert_eq!(per.iter().map(|p| p.1).fold(0.0, f64::max), rep.worst_point);
+}

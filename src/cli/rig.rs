@@ -108,11 +108,22 @@ pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
         );
     }
     say!(out, "");
-    say!(
-        out,
-        "the rigging point takes up to {}",
-        kilonewtons(r.worst_point)
-    );
+    if r.lower.is_empty() {
+        say!(
+            out,
+            "the rigging point takes up to {}",
+            kilonewtons(r.worst_point)
+        );
+    } else {
+        for (point, worst) in report::worst_by_point(&r) {
+            say!(
+                out,
+                "the rigging point at {} takes up to {}",
+                metres(point),
+                kilonewtons(worst)
+            );
+        }
+    }
     if let Some(worst) = r.steps.iter().filter_map(|s| s.spar).reduce(f64::max) {
         say!(
             out,

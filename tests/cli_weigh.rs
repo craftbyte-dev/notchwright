@@ -107,3 +107,24 @@ fn weighing_the_limbs() {
         serde_json::from_str(&run(&["weigh", "--json", plain.to_str().unwrap()]).out).unwrap();
     assert!(v["limbs_mass"].is_null());
 }
+
+#[test]
+fn the_pieces_as_csv() {
+    let limbed = ASH.replace(
+        r#"down_to = "6 m""#,
+        "down_to = \"6 m\"\nlimbs = [{ name = \"road limb\", height = \"10 m\", diameter = \"200 mm\", length = \"4 m\", piece_length = \"2 m\" }]",
+    );
+    let path = job_file("ash-weigh-csv.toml", &limbed);
+    let r = run(&["weigh", "--csv", path.to_str().unwrap()]);
+    assert_eq!(r.code, cli::OK, "{}", r.err);
+    let lines: Vec<&str> = r.out.lines().collect();
+    assert_eq!(
+        lines[0],
+        "piece of,from m,to m,butt mm,tip mm,volume m3,mass kg,balance m"
+    );
+    assert!(lines[1].starts_with("stem,"), "{}", lines[1]);
+    assert!(lines.last().unwrap().starts_with("road limb,"), "{}", r.out);
+    let j = notchwright::job::read(&path).unwrap();
+    let rig = j.rig.unwrap();
+    assert_eq!(lines.len(), 1 + rig.pieces.len() + rig.limbs.len());
+}
