@@ -188,3 +188,56 @@ fn positions_count_characters_not_bytes() {
     assert_eq!(job::position("é=1\nx", 1), (1, 1));
     assert_eq!(job::position("ab", 99), (1, 3));
 }
+
+#[test]
+fn a_leaning_tree_sighted_from_one_side() {
+    let base = OAK.replace(
+        r#"height = "21 m""#,
+        "sighting = { distance = \"25 m\", top = \"40 deg\", base = \"-5 deg\" }",
+    );
+    let upright = job::parse(&base, "oak.toml").unwrap().tree.stem.height;
+    let towards = base.replace(
+        "base = \"-5 deg\" }",
+        "base = \"-5 deg\", leaning = \"towards\" }",
+    );
+    let away = base.replace(
+        "base = \"-5 deg\" }",
+        "base = \"-5 deg\", leaning = \"away\" }",
+    );
+    let t = job::parse(&towards, "oak.toml").unwrap().tree.stem.height;
+    let a = job::parse(&away, "oak.toml").unwrap().tree.stem.height;
+    // leaning towards the clinometer the top sights high, so its stem is shorter than the
+    // upright reading; leaning away, longer
+    assert!(t < upright && a > upright, "{t} {upright} {a}");
+    let bad = base.replace(
+        "base = \"-5 deg\" }",
+        "base = \"-5 deg\", leaning = \"sideways\" }",
+    );
+    assert!(job::parse(&bad, "oak.toml")
+        .unwrap_err()
+        .to_string()
+        .contains("tree.sighting.leaning"));
+}
+
+#[test]
+fn crowns_spread_by_their_kind() {
+    let oak = job::parse(OAK, "oak.toml").unwrap();
+    let f = oak.fell.as_ref().unwrap();
+    assert!(
+        (f.zone.reach - (21.0 + 0.4 * 21.0 / 2.0)).abs() < 1e-9,
+        "{}",
+        f.zone.reach
+    );
+    let pine = job::parse(
+        &OAK.replace(r#"species = "Oak""#, r#"species = "scots pine""#),
+        "pine.toml",
+    )
+    .unwrap();
+    let p = pine.fell.as_ref().unwrap();
+    assert!(
+        (p.zone.reach - (21.0 + 0.25 * 21.0 / 2.0)).abs() < 1e-9,
+        "{}",
+        p.zone.reach
+    );
+    assert!(job::crown_spread(&pine.tree) < job::crown_spread(&oak.tree));
+}

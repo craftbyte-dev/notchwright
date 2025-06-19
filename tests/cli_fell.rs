@@ -347,3 +347,20 @@ fn felled_down_a_bank() {
         .to_string()
         .contains("fell.slope"));
 }
+
+#[test]
+fn the_crown_it_was_worked_out_with() {
+    let path = job_file("oak-spread.toml", OAK);
+    let r = run(&["fell", path.to_str().unwrap()]);
+    assert!(
+        r.out.contains("with a crown taken as 8.40 m across"),
+        "{}",
+        r.out
+    );
+    let given = OAK.replace("bearing = 90", "bearing = 90\ncrown_spread = \"12 m\"");
+    let path = job_file("oak-spread-given.toml", &given);
+    let v: serde_json::Value =
+        serde_json::from_str(&run(&["fell", "--json", path.to_str().unwrap()]).out).unwrap();
+    assert_eq!(v["zone"]["crown_spread"], 12.0);
+    assert_eq!(v["zone"]["reach"], 27.0);
+}

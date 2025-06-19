@@ -100,6 +100,9 @@ pub struct SightingIn {
     pub slope: Option<String>,
     pub top: String,
     pub base: String,
+    /// "towards" or "away": which way the tree leans from where it was sighted, so the
+    /// sighting gives the length of its stem
+    pub leaning: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -210,6 +213,12 @@ pub struct Rig {
     pub limb_shapes: Vec<Limb>,
 }
 
+/// How far across a tree's crown is, when the job does not say: two fifths of its height
+/// for a broadleaf, a quarter for a conifer, whose crown is a narrow spire.
+pub fn crown_spread(tree: &Tree) -> f64 {
+    tree.stem.height * if tree.species.conifer { 0.25 } else { 0.4 }
+}
+
 /// The felling as read and checked.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Fell {
@@ -224,6 +233,8 @@ pub struct Fell {
     pub pull: Option<PullLine>,
     /// how far along each escape route must be clear, m
     pub escape_clear: f64,
+    /// how far across the crown is taken to be, m
+    pub crown_spread: f64,
     /// the ground's fall along the line of fall, degrees, downhill positive
     pub slope: f64,
 }
@@ -295,7 +306,18 @@ impl TreeIn {
                     top: quantity("tree.sighting.top", &s.top, Kind::Angle)?,
                     base: quantity("tree.sighting.base", &s.base, Kind::Angle)?,
                 };
-                sighting.height().map_err(|e| field("tree.sighting", e))
+                let lean = optional("tree.lean", &self.lean, Kind::Angle, 0.0)?;
+                match s.leaning.as_deref().map(|l| l.trim().to_lowercase()) {
+                    None => sighting.height(),
+                    Some(l) if l == "towards" => sighting.stem_length(lean, true),
+                    Some(l) if l == "away" => sighting.stem_length(lean, false),
+                    Some(l) => {
+                        return Err(Error::Job(format!(
+                            "tree.sighting.leaning: {l:?} is not towards or away"
+                        )))
+                    }
+                }
+                .map_err(|e| field("tree.sighting", e))
             }
             (Some(_), Some(_)) => Err(Error::Job(
                 "tree: give a height or a sighting, not both".into(),
@@ -391,7 +413,7 @@ impl FellIn {
             "fell.crown_spread",
             &self.crown_spread,
             Kind::Length,
-            tree.stem.height / 3.0,
+            crown_spread(tree),
         )?;
         let zone = Zone::new(
             self.bearing,
@@ -448,6 +470,7 @@ impl FellIn {
                 crate::zone::ESCAPE,
             )?,
             slope: optional("fell.slope", &self.slope, Kind::Angle, 0.0)?,
+            crown_spread: spread,
         })
     }
 }

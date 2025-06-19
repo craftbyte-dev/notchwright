@@ -31,6 +31,8 @@ pub struct NotchReport {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ZoneReport {
     pub reach: f64,
+    /// the crown's spread the reach was worked out with
+    pub crown_spread: f64,
     pub left: f64,
     pub right: f64,
     pub keep_off: f64,
@@ -123,6 +125,7 @@ pub fn fell(job: &Job) -> Result<FellReport> {
         warnings: p.warnings(),
         zone: ZoneReport {
             reach: f.zone.reach,
+            crown_spread: f.crown_spread,
             left: f.zone.left,
             right: f.zone.right,
             keep_off: f.zone.keep_off,

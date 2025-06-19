@@ -98,6 +98,11 @@ pub fn run(out: &mut dyn Write, job: &Job, format: Format) -> Result<i32> {
         compass(z.left),
         compass(z.right)
     );
+    say!(
+        out,
+        "with a crown taken as {} across",
+        units::metres(fell.crown_spread)
+    );
     say!(out, "everyone else stays {} off", units::metres(z.keep_off));
     say!(
         out,
